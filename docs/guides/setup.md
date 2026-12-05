@@ -32,6 +32,42 @@ npm start
 
 A native app window opens with the dashboard.
 
+### Python dependency sources
+
+`pyproject.toml` defines the direct Python dependencies for source installs.
+From the repository root, `python -m pip install -r requirements.txt` installs
+the same project. Add development tools with `python -m pip install -e '.[dev]'`.
+
+### Source installs with pinned runtime dependencies
+
+Use a fresh virtual environment and the lock matching your platform.
+
+| Platform | Lock file |
+| --- | --- |
+| Windows x64, Python 3.12 | `locks/pylock.windows-amd64-py312.toml` |
+| Linux x86-64, Python 3.11 | `locks/pylock.linux-x86_64-py311.toml` |
+
+Run these commands from the repository root. On Windows, use the Windows lock
+from the table in the second command.
+
+```sh
+python -m pip --isolated install --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps -r locks/requirements-bootstrap.txt
+python -m pip --isolated install --no-build-isolation -r locks/pylock.linux-x86_64-py311.toml
+python -m pip --isolated install --no-deps --no-build-isolation -e .
+python -m pip check
+```
+
+These locks pin the source application's runtime packages and their SHA-256
+hashes. Playwright browser binaries, Linux desktop libraries and optional
+development tools are separate. The Windows MSI build uses its own lock.
+The normal source setup above remains available for other Python versions and platforms.
+
+To refresh a lock, run the pinned pip on the matching native platform and Python
+version. Use `python -m pip --isolated lock --index-url https://pypi.org/simple
+--no-build-isolation --only-deps --output pylock.toml .`, then apply the existing
+platform and Python markers. Verify the new artifact hashes against PyPI and
+test a clean installation before replacing the reviewed lock.
+
 ## First Launch: Setup Wizard
 
 On first launch, a wizard walks you through 7 steps:
