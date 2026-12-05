@@ -15,6 +15,9 @@ Requirement traceability:
 from __future__ import annotations
 
 import json
+import os
+import signal
+from unittest.mock import Mock, call, patch
 
 import pytest
 
@@ -121,6 +124,7 @@ def app_client(tmp_path, monkeypatch):
 # ===================================================================
 
 
+@pytest.mark.usefixtures("synthetic_bot_worker")
 class TestBotControl:
     """FR-006: Bot start / pause / stop / status."""
 
@@ -780,13 +784,20 @@ class TestShutdown:
     def test_shutdown_returns_shutting_down(self, app_client, monkeypatch):
         """AC-026-1: POST /api/shutdown from localhost returns shutting_down."""
         client, _db, _tmp = app_client
-        # Prevent actual shutdown by monkeypatching os.kill
-        monkeypatch.setattr("app.os.kill", lambda pid, sig: None)
-        monkeypatch.setattr("routes.lifecycle.os.kill", lambda pid, sig: None)
-        resp = client.post("/api/shutdown")
+        effects = Mock()
+        monkeypatch.setattr("app.graceful_shutdown", effects.cleanup)
+        monkeypatch.setattr("routes.lifecycle.os.kill", effects.terminate)
+
+        # Execute the worker before its process-signal mock is torn down.
+        with patch("threading.Thread") as thread:
+            resp = client.post("/api/shutdown")
+        thread.return_value.start.assert_called_once_with()
+        thread.call_args.kwargs["target"]()
+
         assert resp.status_code == 200
         data = resp.get_json()
         assert data["status"] == "shutting_down"
+        assert effects.mock_calls == [call.cleanup(), call.terminate(os.getpid(), signal.SIGTERM)]
 
     def test_shutdown_get_not_allowed(self, app_client):
         """FR-026 negative: GET to shutdown endpoint returns 405."""
