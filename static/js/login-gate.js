@@ -3,17 +3,18 @@
    Implements: FR-089 (browser handoff login gate)
    ═══════════════════════════════════════════════════════════════ */
 import { t } from './i18n.js';
+import { safeWebUrl } from './helpers.js';
 
 export function showLoginGateModal(ctx) {
   const modal = document.getElementById('modal-login-gate');
   document.getElementById('login-gate-domain').textContent = ctx.domain || t('login_gate.unknown');
   document.getElementById('login-gate-type').textContent = ctx.portal_type || 'generic';
-  if (ctx.url) {
-    const link = document.getElementById('login-gate-url');
-    link.href = ctx.url;
-    link.textContent = ctx.url;
-    link.parentElement.classList.remove('hidden');
-  }
+  const link = document.getElementById('login-gate-url');
+  const url = safeWebUrl(ctx.url);
+  if (url) link.href = url;
+  else link.removeAttribute('href');
+  link.textContent = url;
+  link.parentElement.classList.toggle('hidden', !url);
   document.getElementById('login-gate-username').value = '';
   document.getElementById('login-gate-password').value = '';
   modal.classList.remove('hidden');

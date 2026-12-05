@@ -2,6 +2,7 @@
    REVIEW CARD
    ═══════════════════════════════════════════════════════════════ */
 import { t } from './i18n.js';
+import { safeWebUrl } from './helpers.js';
 
 export function showReviewCard(evt) {
   const card = document.getElementById('review-card');
@@ -11,9 +12,9 @@ export function showReviewCard(evt) {
   document.getElementById('review-score').textContent = evt.match_score || '--';
   document.getElementById('review-cover-letter').value = evt.cover_letter || '';
   // Store apply URL for manual submit
-  card.dataset.applyUrl = evt.apply_url || '';
+  card.dataset.applyUrl = safeWebUrl(evt.apply_url);
   const manualBtn = document.getElementById('review-manual-submit');
-  if (manualBtn) manualBtn.classList.toggle('hidden', !evt.apply_url);
+  if (manualBtn) manualBtn.classList.toggle('hidden', !card.dataset.applyUrl);
   card.classList.remove('hidden');
   card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -48,8 +49,8 @@ export async function reviewEdit() {
 export async function reviewManualSubmit() {
   // Open the job URL so the user can apply themselves
   const card = document.getElementById('review-card');
-  const url = card.dataset.applyUrl;
-  if (url) window.open(url, '_blank');
+  const url = safeWebUrl(card.dataset.applyUrl);
+  if (url) window.open(url, '_blank', 'noopener');
   // Tell the bot to save this as manual_required and move on
   try {
     await fetch('/api/bot/review/manual', { method: 'POST' });

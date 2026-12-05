@@ -2,7 +2,7 @@
    APPLICATIONS
    ═══════════════════════════════════════════════════════════════ */
 import { state } from './state.js';
-import { escHtml, escAttr, matchColor, badgeClass } from './helpers.js';
+import { escHtml, escAttr, matchColor, badgeClass, safeWebUrl } from './helpers.js';
 import { closeModal, openModal } from './modals.js';
 import { t } from './i18n.js';
 
@@ -129,6 +129,7 @@ export async function viewApplicationDetail(id) {
       timeline = `<div class="text-dim" style="font-size:.88rem;">${t('applications.no_activity')}</div>`;
     }
 
+    const applyUrl = safeWebUrl(app.apply_url);
     content.innerHTML = `
       <div class="app-detail-header">
         <h3>${escHtml(app.job_title || '')}</h3>
@@ -157,7 +158,7 @@ export async function viewApplicationDetail(id) {
         ${timeline}
       </div>
       <div class="app-detail-actions">
-        ${app.apply_url ? `<a href="${escAttr(app.apply_url)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${t('applications.view_job_posting')}</a>` : ''}
+        ${applyUrl ? `<a href="${escAttr(applyUrl)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">${t('applications.view_job_posting')}</a>` : ''}
         ${app.description_path ? `<a href="/api/applications/${app.id}/description" target="_blank" class="btn btn-ghost btn-sm">${t('applications.view_description')}</a>` : ''}
         ${app.resume_path ? `<a href="/api/applications/${app.id}/resume" target="_blank" class="btn btn-ghost btn-sm">${t('applications.download_resume')}</a>` : ''}
         ${app.cover_letter_text ? `<button class="btn btn-ghost btn-sm" data-detail-cover-id="${app.id}">${t('applications.view_cover_letter')}</button>` : ''}
