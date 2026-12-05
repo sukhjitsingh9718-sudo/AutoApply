@@ -1,0 +1,631 @@
+lock-version = "1.0"
+environments = ["platform_system == 'Windows' and platform_machine == 'AMD64' and python_version == '3.12'"]
+requires-python = "==3.12.*"
+created-by = "pip"
+
+[[packages]]
+name = "annotated-types"
+version = "0.8.0"
+
+[[packages.wheels]]
+name = "annotated_types-0.8.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+
+[[packages]]
+name = "anyio"
+version = "4.16.0"
+
+[[packages.wheels]]
+name = "anyio-4.16.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026"
+
+[[packages]]
+name = "apscheduler"
+version = "3.11.2"
+
+[[packages.wheels]]
+name = "apscheduler-3.11.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/9f/64/2e54428beba8d9992aa478bb8f6de9e4ecaa5f8f513bcfd567ed7fb0262d/apscheduler-3.11.2-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "ce005177f741409db4e4dd40a7431b76feb856b9dd69d57e0da49d6715bfd26d"
+
+[[packages]]
+name = "bidict"
+version = "0.24.1"
+
+[[packages.wheels]]
+name = "bidict-0.24.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/97/53/2a3c7d562271ec6b6e38e7216b3104899f8aa4180c0713cb8aaf69e29cd5/bidict-0.24.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "fd3eaa737917d8a14f4baa391670c433c4e3f6f5fd2cd99d4bf436437f432364"
+
+[[packages]]
+name = "blinker"
+version = "1.9.0"
+
+[[packages.wheels]]
+name = "blinker-1.9.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/10/cb/f2ad4230dc2eb1a74edf38f1a38b9b52277f75bef262d8908e60d957e13c/blinker-1.9.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "ba0efaa9080b619ff2f3459d1d500c57bddea4a6b424b60a91141db6fd2f08bc"
+
+[[packages]]
+name = "bottle"
+version = "0.13.5"
+
+[[packages.wheels]]
+name = "bottle-0.13.5-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/e2/6c/8c8b179c5056c278d83fa087cb1b0eec264ee3c9b8dfe374038ea75b79fb/bottle-0.13.5-py2.py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "34b4b21ca35a387d7870a5d05550620eb4eedc19210b8746040f809358f7ffa8"
+
+[[packages]]
+name = "certifi"
+version = "2026.11.20"
+
+[[packages.wheels]]
+name = "certifi-2026.11.20-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f"
+
+[[packages]]
+name = "cffi"
+version = "2.1.1"
+
+[[packages.wheels]]
+name = "cffi-2.1.1-cp312-cp312-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/d9/79/615cc094e2fb508cade7de88d3b4f6c4ec2bab695c97bce9153dc65aadf5/cffi-2.1.1-cp312-cp312-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a"
+
+[[packages]]
+name = "charset-normalizer"
+version = "3.5.3"
+
+[[packages.wheels]]
+name = "charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/82/78/7913aa5816c1606298274f47caf208efdd4245a0da1e309a13e518cc007b/charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "40b2ba91f0851aa864994b3c7022e4d96d09026717e6a72e44410d6fb3a74a13"
+
+[[packages]]
+name = "click"
+version = "8.5.1"
+
+[[packages.wheels]]
+name = "click-8.5.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+
+[[packages]]
+name = "clr-loader"
+version = "0.3.1"
+
+[[packages.wheels]]
+name = "clr_loader-0.3.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/5e/da/ec1a6e36624000b6df0dd61183c42342ee5814c073315e802cadaad04d2f/clr_loader-0.3.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "cbad189de20d202a7d621956b0fc38049e13c9bf7ca2923441eff725cd121aa1"
+
+[[packages]]
+name = "flask"
+version = "3.1.3"
+
+[[packages.wheels]]
+name = "flask-3.1.3-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7f/9c/34f6962f9b9e9c71f6e5ed806e0d0ff03c9d1b0b2340088a0cf4bce09b18/flask-3.1.3-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "f4bcbefc124291925f1a26446da31a5178f9483862233b23c0c96a20701f670c"
+
+[[packages]]
+name = "flask-socketio"
+version = "5.6.1"
+
+[[packages.wheels]]
+name = "flask_socketio-5.6.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/08/98/2a46f4a3117c17fd36e07ad8b085054451e96723baaeea245682156ba546/flask_socketio-5.6.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "51a3f71b28b4476c650829607e3a993e076034db6c3cc31f718f0a4b45939d42"
+
+[[packages]]
+name = "gevent"
+version = "25.9.1"
+
+[[packages.wheels]]
+name = "gevent-25.9.1-cp312-cp312-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/d5/98/caf06d5d22a7c129c1fb2fc1477306902a2c8ddfd399cd26bbbd4caf2141/gevent-25.9.1-cp312-cp312-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "4acd6bcd5feabf22c7c5174bd3b9535ee9f088d2bbce789f740ad8d6554b18f3"
+
+[[packages]]
+name = "gevent-websocket"
+version = "0.10.1"
+
+[[packages.wheels]]
+name = "gevent_websocket-0.10.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7b/84/2dc373eb6493e00c884cc11e6c059ec97abae2678d42f06bf780570b0193/gevent_websocket-0.10.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "17b67d91282f8f4c973eba0551183fc84f56f1c90c8f6b6b30256f31f66f5242"
+
+[[packages]]
+name = "greenlet"
+version = "3.5.6"
+
+[[packages.wheels]]
+name = "greenlet-3.5.6-cp312-cp312-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/c3/71/d79f1791f824f8ff15c2978746640467ae932a2365e0201069f7f272395f/greenlet-3.5.6-cp312-cp312-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "7ac4abb3877c43af320392c664774eef6fa2cc063c79a55fc02d844a3cbe7395"
+
+[[packages]]
+name = "h11"
+version = "0.16.0"
+
+[[packages.wheels]]
+name = "h11-0.16.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"
+
+[[packages]]
+name = "httpcore"
+version = "1.0.9"
+
+[[packages.wheels]]
+name = "httpcore-1.0.9-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55"
+
+[[packages]]
+name = "httpx"
+version = "0.28.1"
+
+[[packages.wheels]]
+name = "httpx-0.28.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/2a/39/e50c7c3a983047577ee07d2a9e53faf5a69493943ec3f6a384bdc792deb2/httpx-0.28.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad"
+
+[[packages]]
+name = "idna"
+version = "3.21"
+
+[[packages.wheels]]
+name = "idna-3.21-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/1a/b2/3b613e8a32f9de30d202ae40031f4946248eb716797a3ecb4fc9d9610ef5/idna-3.21-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7"
+
+[[packages]]
+name = "itsdangerous"
+version = "2.2.0"
+
+[[packages.wheels]]
+name = "itsdangerous-2.2.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef"
+
+[[packages]]
+name = "jaraco-classes"
+version = "3.4.0"
+
+[[packages.wheels]]
+name = "jaraco.classes-3.4.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7f/66/b15ce62552d84bbfcec9a4873ab79d993a1dd4edb922cbfccae192bd5b5f/jaraco.classes-3.4.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "f662826b6bed8cace05e7ff873ce0f9283b5c924470fe664fff1c2f00f581790"
+
+[[packages]]
+name = "jaraco-context"
+version = "6.1.2"
+
+[[packages.wheels]]
+name = "jaraco_context-6.1.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/f2/58/bc8954bda5fcda97bd7c19be11b85f91973d67a706ed4a3aec33e7de22db/jaraco_context-6.1.2-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "bf8150b79a2d5d91ae48629d8b427a8f7ba0e1097dd6202a9059f29a36379535"
+
+[[packages]]
+name = "jaraco-functools"
+version = "4.6.0"
+
+[[packages.wheels]]
+name = "jaraco_functools-4.6.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/02/36/ecc85bc96c273dc8a11273ed4782272975e6338d4a3e9228621175edf0e3/jaraco_functools-4.6.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "99e3dc0060c5cbe8fcd1cdb36258e2a65ca40f1566b2033b12abb1bb44dd3c30"
+
+[[packages]]
+name = "jinja2"
+version = "3.1.6"
+
+[[packages.wheels]]
+name = "jinja2-3.1.6-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67"
+
+[[packages]]
+name = "keyring"
+version = "25.7.0"
+
+[[packages.wheels]]
+name = "keyring-25.7.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/81/db/e655086b7f3a705df045bf0933bdd9c2f79bb3c97bfef1384598bb79a217/keyring-25.7.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "be4a0b195f149690c166e850609a477c532ddbfbaed96a404d4e43f8d5e2689f"
+
+[[packages]]
+name = "lxml"
+version = "6.2.1"
+
+[[packages.wheels]]
+name = "lxml-6.2.1-cp312-cp312-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/37/bd/822783f1e397ccb35974250e765e7cb9b727ca0716a35b82c4be47cb9239/lxml-6.2.1-cp312-cp312-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "104de12ae0c6fae326225dd5f4b04e73226378acab0e4656b151515a7ab8fff7"
+
+[[packages]]
+name = "markupsafe"
+version = "3.0.4"
+
+[[packages.wheels]]
+name = "markupsafe-3.0.4-cp312-cp312-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/3f/bf/62495e180b7000aaf30000fff849e933f74264638057176cf46852500adc/markupsafe-3.0.4-cp312-cp312-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "11935df9bf455ed0c04eb87bcd720f02b1fe5e02128a9430f23aed6f93336fc7"
+
+[[packages]]
+name = "more-itertools"
+version = "11.2.1"
+
+[[packages.wheels]]
+name = "more_itertools-11.2.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/5d/57/3c4b1c6f2e0cc29ba023802458ea3d2a996f87085559e4a5f2192d549532/more_itertools-11.2.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "35a7377edd1dd6608dcb2cdf534ded55ea32d49448875ad042cd3f879fb1ded0"
+
+[[packages]]
+name = "pillow"
+version = "13.0.0"
+
+[[packages.wheels]]
+name = "pillow-13.0.0-cp312-cp312-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/ff/cd/73a79ecdc822076002eb24b5e1e4a530b0bb5310fcb6d239abbec877110b/pillow-13.0.0-cp312-cp312-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b"
+
+[[packages]]
+name = "playwright"
+version = "1.58.0"
+
+[[packages.wheels]]
+name = "playwright-1.58.0-py3-none-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/41/f8/5ec599c5e59d2f2f336a05b4f318e733077cd5044f24adb6f86900c3e6a7/playwright-1.58.0-py3-none-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "a2bf639d0ce33b3ba38de777e08697b0d8f3dc07ab6802e4ac53fb65e3907af8"
+
+[[packages]]
+name = "proxy-tools"
+version = "0.1.0"
+
+[packages.sdist]
+name = "proxy_tools-0.1.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/f2/cf/77d3e19b7fabd03895caca7857ef51e4c409e0ca6b37ee6e9f7daa50b642/proxy_tools-0.1.0.tar.gz"
+
+[packages.sdist.hashes]
+sha256 = "ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010"
+
+[[packages]]
+name = "pycparser"
+version = "3.12"
+
+[[packages.wheels]]
+name = "pycparser-3.12-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+
+[[packages]]
+name = "pydantic"
+version = "2.12.5"
+
+[[packages.wheels]]
+name = "pydantic-2.12.5-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/5a/87/b70ad306ebb6f9b585f114d0ac2137d792b48be34d732d60e597c2f8465a/pydantic-2.12.5-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "e561593fccf61e8a20fc46dfc2dfe075b8be7d0188df33f221ad1f0139180f9d"
+
+[[packages]]
+name = "pydantic-core"
+version = "2.41.5"
+
+[[packages.wheels]]
+name = "pydantic_core-2.41.5-cp312-cp312-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/86/45/00173a033c801cacf67c190fef088789394feaf88a98a7035b0e40d53dc9/pydantic_core-2.41.5-cp312-cp312-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "1962293292865bca8e54702b08a4f26da73adc83dd1fcf26fbc875b35d81c815"
+
+[[packages]]
+name = "pyee"
+version = "13.0.1"
+
+[[packages.wheels]]
+name = "pyee-13.0.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/a0/c4/b4d4827c93ef43c01f599ef31453ccc1c132b353284fc6c87d535c233129/pyee-13.0.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "af2f8fede4171ef667dfded53f96e2ed0d6e6bd7ee3bb46437f77e3b57689228"
+
+[[packages]]
+name = "pypdf"
+version = "7.2.0"
+
+[[packages.wheels]]
+name = "pypdf-7.2.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/9d/b5/36b52010264f40f35fcd469f62586c0d88753c16682f2e156c42347f884b/pypdf-7.2.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "5edb9b033dd55cecead9303370e6854c1a3b979669bde1c46024cde0228405b1"
+
+[[packages]]
+name = "pystray"
+version = "0.19.5"
+
+[[packages.wheels]]
+name = "pystray-0.19.5-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/5c/64/927a4b9024196a4799eba0180e0ca31568426f258a4a5c90f87a97f51d28/pystray-0.19.5-py2.py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "a0c2229d02cf87207297c22d86ffc57c86c227517b038c0d3c59df79295ac617"
+
+[[packages]]
+name = "python-docx"
+version = "1.1.2"
+
+[[packages.wheels]]
+name = "python_docx-1.1.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/3e/3d/330d9efbdb816d3f60bf2ad92f05e1708e4a1b9abe80461ac3444c83f749/python_docx-1.1.2-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "08c20d6058916fb19853fcf080f7f42b6270d89eac9fa5f8c15f691c0017fabe"
+
+[[packages]]
+name = "python-engineio"
+version = "4.13.2"
+
+[[packages.wheels]]
+name = "python_engineio-4.13.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b7/28/180bfc5c95e83d40cb2abce512684ccad44e4819ec899fc36cb404a19061/python_engineio-4.13.2-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "8c101cd170e400dc4e970cd523325cde22df8fc25140953f379327055d701a6b"
+
+[[packages]]
+name = "python-socketio"
+version = "5.16.2"
+
+[[packages.wheels]]
+name = "python_socketio-5.16.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/72/dc/0decaf5da92a7a969374474025787102d811d42aed1d32191fa338620e15/python_socketio-5.16.2-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "bef2da3374fd533aed4297f57b4f6512b52aa51604cb0da2165f401291c5ca20"
+
+[[packages]]
+name = "pythonnet"
+version = "3.2.1"
+
+[[packages.wheels]]
+name = "pythonnet-3.2.1-cp311.cp312.cp313.cp314.cp315-none-any.whl"
+url = "https://files.pythonhosted.org/packages/d8/dc/c96a542079a69d3d091e91808fc8aaf9a0d5e2f8e73a63560e4379134bb6/pythonnet-3.2.1-cp311.cp312.cp313.cp314.cp315-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "dd5668b74b0c903d9a24e1ba86f728fc490f8e919d56b3c24bf06739b9ee2b7f"
+
+[[packages]]
+name = "pywebview"
+version = "5.3.2"
+
+[[packages.wheels]]
+name = "pywebview-5.3.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b4/4f/fadb1eb352dbe8171dba983a7b8234af50e493b1a8aedb7fef902550019f/pywebview-5.3.2-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "55f5a4bcfaa56738f2d6206977bd3d2864784249b0646c67e84f402ba1740000"
+
+[[packages]]
+name = "pywin32-ctypes"
+version = "0.2.3"
+
+[[packages.wheels]]
+name = "pywin32_ctypes-0.2.3-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/de/3d/8161f7711c017e01ac9f008dfddd9410dff3674334c233bde66e7ba65bbf/pywin32_ctypes-0.2.3-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "8a1513379d709975552d202d942d9837758905c8d01eb82b8bcc30918929e7b8"
+
+[[packages]]
+name = "reportlab"
+version = "4.4.10"
+
+[[packages.wheels]]
+name = "reportlab-4.4.10-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/8a/2e/e1798b8b248e1517e74c6cdf10dd6edd485044e7edf46b5f11ffcc5a0add/reportlab-4.4.10-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "5abc815746ae2bc44e7ff25db96814f921349ca814c992c7eac3c26029bf7c24"
+
+[[packages]]
+name = "requests"
+version = "2.33.1"
+
+[[packages.wheels]]
+name = "requests-2.33.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/d7/8e/7540e8a2036f79a125c1d2ebadf69ed7901608859186c856fa0388ef4197/requests-2.33.1-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "4e6d1ef462f3626a1f0a0a9c42dd93c63bad33f9f1c1937509b8c5c8718ab56a"
+
+[[packages]]
+name = "simple-websocket"
+version = "1.1.0"
+
+[[packages.wheels]]
+name = "simple_websocket-1.1.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/52/59/0782e51887ac6b07ffd1570e0364cf901ebc36345fea669969d2084baebb/simple_websocket-1.1.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "4af6069630a38ed6c561010f0e11a5bc0d4ca569b36306eb257cd9a192497c8c"
+
+[[packages]]
+name = "six"
+version = "1.17.0"
+
+[[packages.wheels]]
+name = "six-1.17.0-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
+
+[[packages]]
+name = "typing-extensions"
+version = "4.16.0"
+
+[[packages.wheels]]
+name = "typing_extensions-4.16.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+
+[[packages]]
+name = "typing-inspection"
+version = "0.4.5"
+
+[[packages.wheels]]
+name = "typing_inspection-0.4.5-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39"
+
+[[packages]]
+name = "tzdata"
+version = "2026.6"
+
+[[packages.wheels]]
+name = "tzdata-2026.6-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"
+
+[[packages]]
+name = "tzlocal"
+version = "5.4.5"
+
+[[packages.wheels]]
+name = "tzlocal-5.4.5-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7b/c1/9be4e1a8a30db8729a86628073910e56f85aaf8a659e053f376a2e6ea5a8/tzlocal-5.4.5-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "ecab534f6d65d9deb4c4ea52c121ab6dd5958e9b878e71dcb102578269752454"
+
+[[packages]]
+name = "urllib3"
+version = "2.8.0"
+
+[[packages.wheels]]
+name = "urllib3-2.8.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"
+
+[[packages]]
+name = "werkzeug"
+version = "3.1.9"
+
+[[packages.wheels]]
+name = "werkzeug-3.1.9-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/a1/38/df03f564f43cec2684823f3cccae1a652ee7face1cbaa76fb223096e64d7/werkzeug-3.1.9-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "6392e50c78460ba618e5b21f08a71f59c99ce99cdc6cf6e3dd7e6ccca8754fab"
+
+[[packages]]
+name = "wsproto"
+version = "1.3.2"
+
+[[packages.wheels]]
+name = "wsproto-1.3.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/a4/f5/10b68b7b1544245097b2a1b8238f66f2fc6dcaeb24ba5d917f52bd2eed4f/wsproto-1.3.2-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "61eea322cdf56e8cc904bd3ad7573359a242ba65688716b0710a5eb12beab584"
+
+[[packages]]
+name = "zope-event"
+version = "6.2"
+
+[[packages.wheels]]
+name = "zope_event-6.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/9e/33/848922889e946d4befc415c219fe516af75c49555d8e736e183bfd30db42/zope_event-6.2-py3-none-any.whl"
+
+[packages.wheels.hashes]
+sha256 = "5e755153ac4faf64c10a4b6dd3307680166a3edf65b38df22df592610f8fa874"
+
+[[packages]]
+name = "zope-interface"
+version = "8.7"
+
+[[packages.wheels]]
+name = "zope_interface-8.7-cp312-cp312-win_amd64.whl"
+url = "https://files.pythonhosted.org/packages/c2/54/5311f7d2605c3693b1c729c2c3b171c60b11a6126a5f41dc44047e7493fb/zope_interface-8.7-cp312-cp312-win_amd64.whl"
+
+[packages.wheels.hashes]
+sha256 = "68acf0f25707f9c6277552a3d10114405235385ea1f66bffc89612e0b84f6edd"
