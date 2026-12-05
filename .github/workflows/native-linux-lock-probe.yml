@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   linux-lock:
-    if: ${{ !contains(github.event.head_commit.message, 'Validate Windows offline') }}
+    if: ${{ !contains(github.event.head_commit.message, 'Validate Windows offline') && !contains(github.event.head_commit.message, 'Validate documented lock') }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -112,3 +112,59 @@ jobs:
           path: ${{ runner.temp }}/lock-results/
           if-no-files-found: error
           retention-days: 3
+  documented-lock:
+    if: ${{ contains(github.event.head_commit.message, 'Validate documented lock') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.11'
+            lock: pylock.linux-x86_64-py311.toml
+            digest: 9cafa6da2149d1f223a81a502696fd41bed96ae0e6d4109a37277e713daf19ee
+          - os: windows-latest
+            python: '3.12'
+            lock: pylock.windows-amd64-py312.toml
+            digest: ad6a4cfda5f4e4f350fda78c92980d2d8c98f69a090ee01eead0dd3c689fe34a
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 25976cfee4420f591fc54c17bad74e43a0839eb9
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+          architecture: x64
+      - name: Execute documented direct lock installation
+        shell: pwsh
+        env:
+          LOCK_NAME: ${{ matrix.lock }}
+          LOCK_DIGEST: ${{ matrix.digest }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          $lock = Join-Path 'locks' $env:LOCK_NAME
+          python -c "import hashlib,sys; from pathlib import Path; assert hashlib.sha256(Path(sys.argv[1]).read_bytes().replace(b'\r\n', b'\n')).hexdigest() == sys.argv[2]" $lock $env:LOCK_DIGEST
+          $venv = Join-Path $env:RUNNER_TEMP 'lvenv'
+          python -m venv $venv
+          $isolated = if ($IsWindows) { Join-Path $venv 'Scripts/python.exe' } else { Join-Path $venv 'bin/python' }
+          & $isolated -m pip --isolated install --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps -r locks/requirements-bootstrap.txt
+          & $isolated -m pip --isolated install --no-build-isolation -r $lock
+          & $isolated -m pip --isolated install --no-deps --no-build-isolation -e .
+          & $isolated -m pip check
+          @'
+          import importlib.metadata
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          from pip._vendor.packaging.utils import canonicalize_name
+
+          packages = tomllib.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))['packages']
+          expected = {(canonicalize_name(p['name']), p['version']) for p in packages}
+          installed = {(canonicalize_name(p.metadata['Name']), p.version) for p in importlib.metadata.distributions()}
+          assert installed == expected | {('autoapply', '2.4.1'), ('pip', '26.3'), ('setuptools', '84.2.1')}
+          print(f'Documented path installed exactly {len(expected)} locked runtime dependencies plus bootstrap and AutoApply.')
+          '@ | & $isolated - $lock
