@@ -14,7 +14,6 @@ import tempfile
 import threading
 import uuid
 from pathlib import Path
-from zipfile import BadZipFile, ZipFile
 
 from flask import Blueprint, abort, jsonify, request
 from werkzeug.datastructures import FileStorage
@@ -22,6 +21,11 @@ from werkzeug.datastructures import FileStorage
 import app_state
 from config.settings import load_config
 from core.i18n import t
+from core.upload_validation import (
+    DocumentExpansionLimitError,
+    InvalidDocumentError,
+    validate_binary_document,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +34,6 @@ kb_bp = Blueprint("knowledge_base", __name__)
 # Allowed upload extensions
 _ALLOWED_EXTENSIONS = {"pdf", "docx", "txt", "md"}
 _MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 10 MB
-_MAX_DOCX_EXPANDED_SIZE = 64 * 1024 * 1024
-_MAX_DOCX_ENTRIES = 2048
-_DOCX_REQUIRED_PARTS = {"[Content_Types].xml", "word/document.xml"}
 
 
 def _get_db():
@@ -52,24 +53,13 @@ def _safe_filename(filename: str) -> str:
 
 
 def _validate_upload_contents(file: FileStorage, filename: str) -> None:
-    """Check binary document type and declared expansion before processing."""
-    extension = filename.rsplit(".", 1)[1].lower()
+    suffix = "." + filename.rsplit(".", 1)[1].lower()
     try:
-        if extension == "pdf" and file.read(5) != b"%PDF-":
-            abort(400, description=t("kb.upload_error", error="Invalid PDF document"))
-        if extension == "docx":
-            with ZipFile(file.stream) as document:
-                members = document.infolist()
-                if len(members) > _MAX_DOCX_ENTRIES or sum(
-                    member.file_size for member in members
-                ) > _MAX_DOCX_EXPANDED_SIZE:
-                    abort(413, description=t("kb.upload_error", error="DOCX exceeds expansion limit"))
-                if not _DOCX_REQUIRED_PARTS.issubset(document.namelist()):
-                    abort(400, description=t("kb.upload_error", error="Invalid DOCX document"))
-    except BadZipFile:
-        abort(400, description=t("kb.upload_error", error="Invalid DOCX document"))
-    finally:
-        file.seek(0)
+        validate_binary_document(file.stream, suffix)
+    except InvalidDocumentError as exc:
+        abort(400, description=t("kb.upload_error", error=str(exc)))
+    except DocumentExpansionLimitError as exc:
+        abort(413, description=t("kb.upload_error", error=str(exc)))
 
 
 # ---------------------------------------------------------------------------

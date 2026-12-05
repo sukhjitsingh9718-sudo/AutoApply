@@ -6,6 +6,7 @@ Implements: FR-009 (configuration API), FR-010 (setup status), FR-074 (AI provid
 from __future__ import annotations
 
 import logging
+from io import BytesIO
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request
@@ -14,6 +15,11 @@ from pydantic import ValidationError
 from config.settings import AppConfig, get_data_dir, is_first_run, load_config, save_config
 from core.ai_engine import validate_api_key as _validate_api_key
 from core.i18n import t
+from core.upload_validation import (
+    DocumentExpansionLimitError,
+    InvalidDocumentError,
+    validate_binary_document,
+)
 from routes.bot import check_ai_available
 
 logger = logging.getLogger(__name__)
@@ -105,9 +111,15 @@ def upload_default_resume():
     if ext not in _ALLOWED_RESUME_EXT:
         return jsonify({"error": f"Unsupported format. Allowed: {', '.join(_ALLOWED_RESUME_EXT)}"}), 400
 
-    data = f.read()
+    data = f.read(_MAX_RESUME_SIZE + 1)
     if len(data) > _MAX_RESUME_SIZE:
         return jsonify({"error": "File too large (max 5 MB)"}), 400
+    try:
+        validate_binary_document(BytesIO(data), ext)
+    except InvalidDocumentError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except DocumentExpansionLimitError as exc:
+        return jsonify({"error": str(exc)}), 413
 
     dest = get_data_dir() / f"default_resume{ext}"
     dest.parent.mkdir(parents=True, exist_ok=True)

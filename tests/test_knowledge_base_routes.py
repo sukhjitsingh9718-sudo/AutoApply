@@ -88,7 +88,7 @@ def test_docx_upload_checks_structure_and_expansion_budget(kb_client, monkeypatc
     content = io.BytesIO()
     document.save(content)
     content.seek(0)
-    monkeypatch.setattr("routes.knowledge_base._MAX_DOCX_EXPANDED_SIZE", 1)
+    monkeypatch.setattr("core.upload_validation._MAX_DOCX_EXPANDED_SIZE", 1)
     with patch("routes.knowledge_base.load_config") as config:
         response = client.post("/api/kb/upload/async", data={"file": (content, "resume.docx")})
     assert response.status_code == 413
