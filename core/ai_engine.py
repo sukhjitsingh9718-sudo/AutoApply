@@ -214,6 +214,10 @@ RETRY_BASE_DELAY = 1.0  # seconds
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
+class _CloudRedirectError(RuntimeError):
+    """A cloud endpoint attempted to redirect the request."""
+
+
 def _call_llm(
     provider: str,
     api_key: str,
@@ -256,6 +260,8 @@ def _call_llm(
     for attempt in range(MAX_RETRIES + 1):
         try:
             return call_fn()
+        except _CloudRedirectError:
+            raise
         except RuntimeError as e:
             last_error = e
             # Don't retry auth/client errors
@@ -297,6 +303,7 @@ def _call_anthropic(api_key: str, model: str, prompt: str, timeout: int) -> str:
             "messages": [{"role": "user", "content": prompt}],
         },
         timeout=timeout,
+        allow_redirects=False,
     )
     if resp.status_code != 200:
         _raise_api_error("Anthropic", resp)
@@ -320,6 +327,7 @@ def _call_openai_compatible(
             "max_tokens": 8192,
         },
         timeout=timeout,
+        allow_redirects=False,
     )
     if resp.status_code != 200:
         _raise_api_error(provider.title(), resp)
@@ -339,6 +347,7 @@ def _call_google(api_key: str, model: str, prompt: str, timeout: int) -> str:
             "generationConfig": {"maxOutputTokens": 4096},
         },
         timeout=timeout,
+        allow_redirects=False,
     )
     if resp.status_code != 200:
         _raise_api_error("Google", resp)
@@ -348,6 +357,8 @@ def _call_google(api_key: str, model: str, prompt: str, timeout: int) -> str:
 
 def _raise_api_error(provider: str, resp: requests.Response) -> None:
     """Extract error message from API response and raise RuntimeError."""
+    if 300 <= resp.status_code < 400:
+        raise _CloudRedirectError(f"{provider} API returned a redirect; request was not followed")
     try:
         body = resp.json()
         msg = body.get("error", {})

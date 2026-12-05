@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from core.ai_engine import (
+    API_ENDPOINTS,
     MAX_RETRIES,
     RETRY_BASE_DELAY,
     _call_anthropic,
@@ -24,6 +25,27 @@ from core.ai_engine import (
     read_all_experience_files,
     validate_api_key,
 )
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "google", "deepseek"])
+@pytest.mark.parametrize("validate_only", [False, True])
+def test_cloud_redirect_cannot_forward_data_or_trigger_retries(provider, validate_only):
+    response = MagicMock(status_code=307, headers={"Location": "https://unrelated.example/"})
+    with patch("core.ai_engine.requests.post", return_value=response) as post:
+        with patch("core.ai_engine.time.sleep") as sleep:
+            if validate_only:
+                assert not validate_api_key(provider, "synthetic-key", "synthetic-model")
+            else:
+                settings = SimpleNamespace(provider=provider, api_key="synthetic-key", model="synthetic-model")
+                with pytest.raises(RuntimeError, match="returned a redirect") as error:
+                    invoke_llm("synthetic prompt", settings)
+                assert "unrelated.example" not in str(error.value)
+    post.assert_called_once()
+    assert post.call_args.args == (API_ENDPOINTS[provider].format(model="synthetic-model"),)
+    assert post.call_args.kwargs["allow_redirects"] is False
+    response.json.assert_not_called()
+    sleep.assert_not_called()
+
 
 # ===================================================================
 # FR-031 — AI Availability Check
