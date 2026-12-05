@@ -169,3 +169,52 @@ def test_first_config_rejects_unauthenticated_llm_changes(
     )
     assert response.status_code == 200
     assert load_config().llm.cloud_consent_provider == "openai"
+
+def test_durable_revocation_is_visible_to_another_worker(settings_client, mock_data_dir):
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    child = r"""
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+from config.settings import load_config
+from core.ai_engine import invoke_llm
+
+with patch("config.settings.get_data_dir", return_value=Path(sys.argv[1])), patch(
+    "config.settings._keyring_available", False
+), patch("requests.sessions.Session.request", side_effect=AssertionError("Unexpected network")) as transport:
+    snapshot = load_config().llm
+    assert snapshot.cloud_consent_id
+    Path(sys.argv[1], "worker-ready").touch()
+    assert sys.stdin.readline().strip() == "dispatch"
+    try:
+        invoke_llm("Synthetic queued CV", snapshot)
+    except RuntimeError as failure:
+        assert "permission changed" in str(failure)
+    else:
+        raise AssertionError("Revoked grant was accepted")
+    transport.assert_not_called()
+"""
+    assert update(settings_client, cloud_consent_provider="openai").status_code == 200
+    with subprocess.Popen(
+        [sys.executable, "-c", child, str(mock_data_dir)],
+        cwd=Path(__file__).resolve().parents[1],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    ) as worker:
+        try:
+            ready = mock_data_dir / "worker-ready"
+            deadline = time.monotonic() + 30
+            while not ready.exists() and worker.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert ready.exists(), "Synthetic worker did not read the saved grant"
+            assert update(settings_client, cloud_consent_provider="").status_code == 200
+            assert update(settings_client, cloud_consent_provider="openai").status_code == 200
+            _, errors = worker.communicate("dispatch\n", timeout=30)
+            assert worker.returncode == 0, errors
+        finally:
+            if worker.poll() is None:
+                worker.kill()
