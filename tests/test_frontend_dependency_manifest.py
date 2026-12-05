@@ -1,5 +1,6 @@
 import base64
 import json
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -33,9 +34,13 @@ def test_frontend_audit_matches_dashboard_script_versions():
     chart_version = versions["chart.js"]
     assert parser.external.keys() == {
         f"{cdn}/socket.io/{socket_version}/socket.io.min.js",
-        f"{cdn}/Chart.js/{chart_version}/chart.umd.min.js",
     }
-    for script in parser.external.values():
+    analytics = (root / "static/js/analytics.js").read_text(encoding="utf-8")
+    chart = dict(re.findall(r"script\.(src|integrity|crossOrigin) = '([^']+)';", analytics))
+    assert chart["src"] == f"{cdn}/Chart.js/{chart_version}/chart.umd.min.js"
+    for script in (*parser.external.values(), {
+        "integrity": chart["integrity"], "crossorigin": chart["crossOrigin"],
+    }):
         algorithm, digest = script["integrity"].split("-", maxsplit=1)
         assert algorithm == "sha256"
         assert len(base64.b64decode(digest, validate=True)) == 32
