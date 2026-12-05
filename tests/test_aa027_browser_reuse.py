@@ -55,3 +55,29 @@ def test_closed_context_relaunches_and_stale_event_cannot_remove_current_one(bro
     first.close.assert_not_called()
     second.close.assert_called_once()
     playwright.stop.assert_called_once()
+
+
+def test_managers_keep_separate_profile_paths_and_context_ownership(browser, tmp_path, monkeypatch):
+    first_manager, first_engine = browser
+    first_manager.get_page()
+    first_context = first_engine.chromium.launch_persistent_context.return_value
+    event, context_closed = first_context.on.call_args.args
+    assert event == "close"
+
+    monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path / "other-profile")
+    second_engine = Mock()
+    monkeypatch.setattr(
+        "playwright.sync_api.sync_playwright", Mock(return_value=Mock(start=Mock(return_value=second_engine))),
+    )
+    second_manager = BrowserManager(SimpleNamespace(bot=SimpleNamespace(apply_mode="review")))
+    second_page = second_manager.get_page()
+    second_page.is_closed.return_value = False
+    first_path = first_engine.chromium.launch_persistent_context.call_args.kwargs["user_data_dir"]
+    second_path = second_engine.chromium.launch_persistent_context.call_args.kwargs["user_data_dir"]
+
+    assert first_path != second_path
+    context_closed(first_context)
+    second_context = second_engine.chromium.launch_persistent_context.return_value
+    assert first_manager._context is None
+    assert second_manager.get_page() is second_page
+    second_context.close.assert_not_called()
