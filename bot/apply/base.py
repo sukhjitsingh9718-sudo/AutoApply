@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -22,6 +23,11 @@ logger = logging.getLogger(__name__)
 # Retry configuration
 MAX_RETRIES = 2
 RETRY_DELAYS = [3, 8]  # seconds before each retry
+
+_CONFIRMATION_TEXT = re.compile(
+    r"(?:your )?application (?:(?:has been|was) )?(?:successfully )?(?:submitted|received)"
+    r"|thank you for (?:applying|your application)"
+)
 
 
 @dataclass
@@ -116,6 +122,27 @@ class BaseApplier(ABC):
 
         return last_result or ApplyResult(
             success=False, error_message="All retry attempts exhausted",
+        )
+
+    def _confirmation_visible(self) -> bool | None:
+        """Check for an explicit status line, returning None if unreadable."""
+        try:
+            text = self.page.locator("body").inner_text(timeout=self.ELEMENT_TIMEOUT)
+        except Exception:
+            return None
+        if not isinstance(text, str):
+            return None
+        return any(
+            _CONFIRMATION_TEXT.fullmatch(" ".join(line.lower().split()).rstrip(".!"))
+            for line in text.splitlines()
+        )
+
+    def _confirmed_outcome(self, previously_visible: bool | None) -> ApplyResult:
+        if previously_visible is False and self._confirmation_visible() is True:
+            return ApplyResult(success=True)
+        return ApplyResult(
+            success=False, manual_required=True,
+            error_message="Submission outcome unconfirmed. Check the portal before retrying.",
         )
 
     def _human_type(self, locator, text: str) -> None:

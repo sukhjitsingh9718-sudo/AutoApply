@@ -808,6 +808,7 @@ class TestAshbyApplierSuccess:
     @patch("bot.apply.base.time.sleep")
     def test_successful_application(self, _sleep):
         page = _make_page("https://jobs.ashbyhq.com/acme/app/123")
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         submit_btn = MagicMock()
         success_el = MagicMock()
 
@@ -1118,6 +1119,7 @@ class TestAshbyCoverageGaps:
             return None
 
         page.query_selector.side_effect = qs
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         applier = AshbyApplier(page)
         job = _make_scored_job("https://jobs.ashbyhq.com/acme/app/123", "ashby")
         result = applier.apply(job, None, "", _make_profile())
@@ -1125,8 +1127,8 @@ class TestAshbyCoverageGaps:
         apply_btn.click.assert_called_once()
 
     @patch("bot.apply.base.time.sleep")
-    def test_no_success_no_error_returns_success(self, _sleep):
-        """Line 141: no success indicator and no error — assumes success."""
+    def test_no_success_no_error_requires_manual_verification(self, _sleep):
+        """An inconclusive form outcome cannot be retried automatically."""
         page = _make_page("https://jobs.ashbyhq.com/acme/app/123")
         submit_btn = MagicMock()
 
@@ -1136,10 +1138,13 @@ class TestAshbyCoverageGaps:
             return None
 
         page.query_selector.side_effect = qs
+        page.locator.return_value.inner_text.return_value = "Application form"
         applier = AshbyApplier(page)
         job = _make_scored_job("https://jobs.ashbyhq.com/acme/app/123", "ashby")
         result = applier.apply(job, None, "", _make_profile())
-        assert result.success is True
+        assert result.success is False
+        assert result.manual_required is True
+        submit_btn.click.assert_called_once()
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_form_skips_empty_value(self, _sleep):
