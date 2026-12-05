@@ -26,6 +26,8 @@ Thumbs.db
 # Project-specific
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
 browser_profile/
 profile/resumes/
 profile/cover_letters/
@@ -39,6 +41,7 @@ profile/cover_letters/
 .coverage
 htmlcov/
 .pytest_cache/
+pytest-cache-files-*/
 cov_*.txt
 test_*.txt
 *_results.txt

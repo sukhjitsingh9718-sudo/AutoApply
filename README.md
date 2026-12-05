@@ -183,6 +183,10 @@ Everything stays on your machine at `~/.autoapply/`:
 
 ## Testing
 
+Use a disposable account or test environment with synthetic profile data for manual integration tests.
+Keep real CVs, browser sessions, API keys, and profile databases outside the checkout.
+Before committing, review the staged file list with `git diff --cached --name-only`.
+
 ```bash
 python -m pytest tests/ -v
 ```
