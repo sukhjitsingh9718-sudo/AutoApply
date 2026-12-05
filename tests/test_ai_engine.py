@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from core.ai_engine import (
+    API_ENDPOINTS,
     MAX_RETRIES,
     RETRY_BASE_DELAY,
     _call_anthropic,
@@ -25,6 +26,36 @@ from core.ai_engine import (
     validate_api_key,
 )
 
+
+def _authorized_llm(provider, api_key, model=""):
+    return SimpleNamespace(
+        provider=provider, api_key=api_key, model=model,
+        cloud_consent_provider=provider, cloud_consent_id="synthetic-grant",
+    )
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "google", "deepseek"])
+@pytest.mark.parametrize("validate_only", [False, True])
+def test_cloud_redirect_cannot_forward_data_or_trigger_retries(provider, validate_only):
+    response = MagicMock(status_code=307, headers={"Location": "https://unrelated.example/"})
+    with patch("core.ai_engine.requests.post", return_value=response) as post:
+        with patch("core.ai_engine.time.sleep") as sleep:
+            if validate_only:
+                assert not validate_api_key(provider, "synthetic-key", "synthetic-model")
+            else:
+                settings = _authorized_llm(provider, "synthetic-key", "synthetic-model")
+                with patch("core.ai_engine.load_config", return_value=SimpleNamespace(llm=settings)), pytest.raises(
+                    RuntimeError, match="returned a redirect"
+                ) as error:
+                    invoke_llm("synthetic prompt", settings)
+                assert "unrelated.example" not in str(error.value)
+    post.assert_called_once()
+    assert post.call_args.args == (API_ENDPOINTS[provider].format(model="synthetic-model"),)
+    assert post.call_args.kwargs["allow_redirects"] is False
+    response.json.assert_not_called()
+    sleep.assert_not_called()
+
+
 # ===================================================================
 # FR-031 — AI Availability Check
 # ===================================================================
@@ -35,8 +66,8 @@ class TestCheckAIAvailable:
 
     # Validates AC-031-1
     def test_available_when_key_configured(self):
-        """AC-031-1: Provider and API key set -> True."""
-        llm = SimpleNamespace(provider="anthropic", api_key="sk-test-123")
+        """Provider, key and matching consent are required."""
+        llm = _authorized_llm("anthropic", "sk-test-123")
         assert check_ai_available(llm) is True
 
     # Validates AC-031-2
@@ -67,7 +98,7 @@ class TestInvokeLLM:
     # Validates AC-032-1
     def test_returns_text_on_success(self):
         """AC-032-1: Successful API call returns text."""
-        llm = SimpleNamespace(provider="anthropic", api_key="sk-test", model="")
+        llm = _authorized_llm("anthropic", "sk-test")
         with patch("core.ai_engine._call_llm", return_value="Generated text"):
             result = invoke_llm("test prompt", llm)
             assert result == "Generated text"
@@ -87,10 +118,12 @@ class TestInvokeLLM:
 
     def test_uses_default_model_when_empty(self):
         """Uses provider default model when model field is empty."""
-        llm = SimpleNamespace(provider="openai", api_key="sk-test", model="")
+        llm = _authorized_llm("openai", "sk-test")
         with patch("core.ai_engine._call_llm", return_value="ok") as mock:
             invoke_llm("test", llm)
-            mock.assert_called_once_with("openai", "sk-test", "gpt-4o", "test", 120)
+            mock.assert_called_once()
+            assert mock.call_args.args == ("openai", "sk-test", "gpt-4o", "test", 120)
+            assert callable(mock.call_args.kwargs["authorize"])
 
 
 # ===================================================================

@@ -411,7 +411,7 @@
 
     <div id="ai-warning-banner" class="alert-warning hidden" role="alert">
       <span class="alert-icon" aria-hidden="true">&#9888;</span>
-      <span>No AI provider configured &mdash; using fallback templates. Add an API key in <button type="button" onclick="showScreen('settings')" class="alert-link">Settings &rarr; AI Provider</button> for tailored resumes and cover letters.</span>
+      <span>No AI provider configured &mdash; using fallback templates. Configure your provider and grant cloud permission in <button type="button" onclick="showScreen('settings')" class="alert-link">Settings &rarr; AI Provider</button> for cloud-tailored resumes and cover letters.</span>
     </div>
 
     <!-- Review Card — shown when bot is awaiting review decision -->
@@ -1007,7 +1007,7 @@
 
         <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
         <h3 data-i18n="settings.section_ai_provider">AI Provider</h3>
-        <p style="font-size:.85rem;color:var(--text-dim);margin-bottom:12px;" data-i18n="settings.ai_description">Configure an LLM API to generate tailored resumes and cover letters. Your API key is stored locally and never shared.</p>
+        <p style="font-size:.85rem;color:var(--text-dim);margin-bottom:12px;" data-i18n="settings.ai_description">Cloud AI is optional. When enabled, AutoApply sends relevant profile or CV content and job details to your selected provider to generate documents.</p>
         <div class="settings-grid">
           <div class="form-group">
             <label data-i18n="settings.label_provider">Provider</label>
@@ -1032,6 +1032,12 @@
           </div>
           <span id="llm-key-status" style="font-size:.8rem;margin-top:4px;display:block;"></span>
         </div>
+
+        <label>
+          <input type="checkbox" id="set-llm-consent" onchange="this.dataset.changed = 'true'">
+          Allow AutoApply to send relevant CV, profile and job information to the selected provider.
+        </label>
+        <p>Save a provider change first, then enter its key and approve cloud processing. Use Save Settings to apply or revoke permission.</p>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;">
         <h3 data-i18n="settings.section_job_preferences">Job Preferences</h3>

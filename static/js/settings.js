@@ -65,8 +65,11 @@ export async function loadSettings() {
     const llm = cfg.llm || {};
     document.getElementById('set-llm-provider').value = llm.provider || '';
     document.getElementById('set-llm-model').value    = llm.model || '';
-    document.getElementById('set-llm-api-key').value  = llm.api_key || '';
-    onLLMProviderChange();
+    document.getElementById('set-llm-api-key').value = '';
+    const consent = document.getElementById('set-llm-consent');
+    consent.dataset.changed = '';
+    consent.checked = !!llm.provider && llm.cloud_consent_provider === llm.provider;
+    onLLMProviderChange(false);
 
     setTags('set-titles-tags',    pr.job_titles || []);
     setTags('set-locations-tags', pr.locations || []);
@@ -164,7 +167,6 @@ export async function saveSettings() {
     },
     llm: {
       provider: document.getElementById('set-llm-provider').value,
-      api_key:  document.getElementById('set-llm-api-key').value,
       model:    document.getElementById('set-llm-model').value,
     },
     search_criteria: {
@@ -178,12 +180,25 @@ export async function saveSettings() {
     },
   };
 
+  const consent = document.getElementById('set-llm-consent');
+  const apiKey = document.getElementById('set-llm-api-key').value;
+  if (apiKey) config.llm.api_key = apiKey;
+  if (consent.dataset.changed) {
+    config.llm.cloud_consent_provider = consent.checked ? config.llm.provider : '';
+  }
+
   try {
-    await fetch('/api/config', {
+    const saved = await fetch('/api/config', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config),
     });
+    if (!saved.ok) throw new Error('Settings update failed');
+    const savedSettings = await saved.json();
+    consent.checked = savedSettings.cloud_consent_provider === config.llm.provider && !!config.llm.provider;
+    document.getElementById('set-llm-model').value = savedSettings.cloud_model;
+    consent.dataset.changed = '';
+    document.getElementById('set-llm-api-key').value = '';
 
     // Save schedule separately via dedicated endpoint
     const schedData = {
@@ -325,9 +340,14 @@ function _updateDefaultResumeUI(filename) {
   if (removeBtn) removeBtn.classList.toggle('hidden', !filename);
 }
 
-export function onLLMProviderChange() {
+export function onLLMProviderChange(reset = true) {
   const provider = document.getElementById('set-llm-provider').value;
   const modelInput = document.getElementById('set-llm-model');
+  if (reset) {
+    modelInput.value = '';
+    document.getElementById('set-llm-api-key').value = '';
+    document.getElementById('set-llm-consent').checked = false;
+  }
   if (provider && !modelInput.value) {
     modelInput.placeholder = LLM_DEFAULT_MODELS[provider] || '';
   }
@@ -358,18 +378,6 @@ export async function validateLLMKey() {
     if (data.valid) {
       status.textContent = t('settings.key_valid');
       status.style.color = '#34d399';
-      // Auto-save the validated key so it persists immediately
-      try {
-        await fetch('/api/config', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ llm: { provider, api_key: apiKey, model: model || '' } }),
-        });
-        state.aiAvailable = true;
-        updateAIIndicators();
-        const banner = document.getElementById('ai-warning-banner');
-        if (banner) banner.classList.toggle('hidden', true);
-      } catch { /* save failed silently — user can still use main Save */ }
     } else {
       status.textContent = t('settings.key_invalid');
       status.style.color = '#f87171';
