@@ -10,6 +10,9 @@ import logging
 import re
 from collections import Counter
 from functools import lru_cache
+from pathlib import Path
+
+from config.settings import get_data_dir
 
 logger = logging.getLogger(__name__)
 
@@ -155,12 +158,12 @@ def analyze_jd(text: str) -> dict:
     # Keep large input and profile-aware scoring out of this in-memory cache.
     if type(text) is str and 0 < len(text) <= _MAX_CACHED_DESCRIPTION_LENGTH:
         # The analysis contains only lists and dictionaries of immutable values.
-        return {key: value.copy() for key, value in _cached_analysis(text).items()}
+        return {key: value.copy() for key, value in _cached_analysis(get_data_dir(), text).items()}
     return _analyze_jd(text)
 
 
 @lru_cache(maxsize=64)
-def _cached_analysis(text: str) -> dict:
+def _cached_analysis(_profile_root: Path, text: str) -> dict:
     return _analyze_jd(text)
 
 

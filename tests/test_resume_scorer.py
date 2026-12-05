@@ -40,6 +40,23 @@ def test_description_cache_uses_exact_text_and_returns_independent_results():
     assert cache.cache_info().misses == 2
 
 
+def test_description_cache_keeps_profile_entries_separate(monkeypatch, tmp_path):
+    cache = jd_analyzer._cached_analysis
+    cache.cache_clear()
+    root = tmp_path / "first"
+    monkeypatch.setattr(jd_analyzer, "get_data_dir", lambda: root)
+    text = "Python and SQL are required."
+    try:
+        first = jd_analyzer.analyze_jd(text)
+        assert jd_analyzer.analyze_jd(text) == first
+        root = tmp_path / "second"
+        assert jd_analyzer.analyze_jd(text) == first
+        assert cache.cache_info().misses == 2
+        assert cache.cache_info().hits == 1
+    finally:
+        cache.cache_clear()
+
+
 def test_description_cache_evicts_old_entries_and_skips_large_inputs():
     cache = jd_analyzer._cached_analysis
     cache.cache_clear()
