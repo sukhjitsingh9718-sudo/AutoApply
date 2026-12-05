@@ -446,7 +446,7 @@ def ingest_llm_resume(
 
     This is called after a standard LLM generation to grow the KB
     automatically. Each section of the markdown resume is parsed
-    and inserted as a KB entry via kb.ingest_entries().
+    and committed as a single batch via kb.ingest_entries().
 
     Args:
         resume_md: Markdown content of the LLM-generated resume.
@@ -471,6 +471,6 @@ def ingest_llm_resume(
         else:
             section["tags"] = json.dumps(["llm-generated"])
 
-    count = kb.ingest_entries(sections, doc_id=source_doc_id)
+    count = kb.ingest_entries(sections, doc_id=source_doc_id, atomic=True)
     logger.info("Ingested %d entries from LLM resume into KB", count)
     return count

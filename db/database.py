@@ -545,6 +545,22 @@ class Database:
             except sqlite3.IntegrityError:
                 return None  # duplicate (category, text)
 
+    def save_kb_entries_atomically(self, entries: list[dict]) -> int:
+        """Insert a generated batch together, ignoring only duplicate category/text pairs."""
+        with self._connect() as conn:
+            cursor = conn.executemany(
+                """
+                INSERT INTO knowledge_base (
+                    category, text, subsection, role_id, job_types, tags, source_doc_id
+                ) VALUES (
+                    :category, :text, :subsection, :role_id, :job_types, :tags, :source_doc_id
+                )
+                ON CONFLICT(category, text) DO NOTHING
+                """,
+                entries,
+            )
+            return cursor.rowcount
+
     def get_kb_entries(
         self,
         category: str | None = None,
