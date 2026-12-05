@@ -259,10 +259,13 @@ class TestAppState:
         assert hasattr(app_state, "api_token")
 
     def test_default_values(self):
-        import app_state
-        assert app_state.api_token == ""
-        assert app_state.bot_thread is None
-        assert app_state.login_proc is None
+        import runpy
+
+        # Route tests can initialize the shared instance before this test runs.
+        defaults = runpy.run_module("app_state")
+        assert defaults["api_token"] == ""
+        assert defaults["bot_thread"] is None
+        assert defaults["login_proc"] is None
 
     def test_locks_are_threading_locks(self):
         import threading
