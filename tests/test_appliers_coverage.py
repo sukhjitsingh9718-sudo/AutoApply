@@ -791,6 +791,7 @@ class TestGreenhouseFormFieldsBranches:
     def test_apply_button_click(self, _sleep):
         """Greenhouse apply button found and clicked before form."""
         page = _make_page()
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         apply_btn = MagicMock()
         apply_btn.is_visible.return_value = True
         submit_btn = MagicMock()
@@ -809,6 +810,8 @@ class TestGreenhouseFormFieldsBranches:
         job = _make_scored_job("https://boards.greenhouse.io/acme/jobs/123", "greenhouse")
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is True
+        apply_btn.click.assert_called_once()
+        submit_btn.click.assert_called_once()
 
 
 # ===================================================================
@@ -1358,6 +1361,7 @@ class TestAshbyApplyBtnClick:
     @patch("bot.apply.base.time.sleep")
     def test_apply_button_clicked(self, _sleep):
         page = _make_page("https://jobs.ashbyhq.com/acme/app/123")
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         apply_btn = MagicMock()
         apply_btn.is_visible.return_value = True
         submit_btn = MagicMock()
@@ -1382,6 +1386,7 @@ class TestAshbyApplyBtnClick:
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is True
         apply_btn.click.assert_called_once()
+        submit_btn.click.assert_called_once()
 
 
 class TestAshbyResumeUploadException:
