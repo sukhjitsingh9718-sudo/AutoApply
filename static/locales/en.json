@@ -302,7 +302,7 @@
     "provider_google": "Google (Gemini)",
     "provider_deepseek": "DeepSeek",
     "section_eeo": "EEO / Voluntary Disclosures (optional)",
-    "ai_description": "Configure an LLM API to generate tailored resumes and cover letters. Your API key is stored locally and never shared.",
+    "ai_description": "Cloud AI is optional. When enabled, AutoApply sends relevant profile or CV content and job details to your selected provider to generate documents.",
     "login_description": "Open a browser to log into your job platforms. Your login session is saved so the bot can apply on your behalf.",
     "schedule_description": "Auto-start and stop the bot on a time schedule. When enabled, the bot runs only during the configured days and time window.",
     "answers_description": "Pre-fill answers for common application questions (Workday, Ashby, etc.). These are used automatically when the bot encounters matching questions."

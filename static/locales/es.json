@@ -292,7 +292,7 @@
     "provider_google": "Google (Gemini)",
     "provider_deepseek": "DeepSeek",
     "section_eeo": "EEO / Divulgaciones Voluntarias (opcional)",
-    "ai_description": "Configura una API de LLM para generar CVs y cartas de presentación personalizadas. Tu clave de API se almacena localmente y nunca se comparte.",
+    "ai_description": "La IA en la nube es opcional. Si la activas, AutoApply envía contenido relevante de tu perfil o CV y datos de la oferta al proveedor seleccionado para generar documentos.",
     "login_description": "Abre un navegador para iniciar sesión en tus plataformas de empleo. Tu sesión se guarda para que el bot pueda postularse en tu nombre.",
     "schedule_description": "Iniciar y detener el bot automáticamente según un horario. Cuando está habilitado, el bot solo se ejecuta durante los días y la ventana horaria configurados.",
     "answers_description": "Rellena previamente las respuestas a preguntas comunes de solicitud (Workday, Ashby, etc.). Se usan automáticamente cuando el bot encuentra preguntas coincidentes."
