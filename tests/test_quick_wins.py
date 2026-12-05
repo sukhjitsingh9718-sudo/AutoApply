@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -744,12 +745,20 @@ class TestSecurityHeaders:
         from app import app
 
         monkeypatch.setattr(app_state, "api_token", 'example"</script>&')
-        response = app.test_client().get("/")
+        client = app.test_client()
+        response = client.get("/")
 
         assert response.status_code == 200
-        assert response.headers["Content-Security-Policy"] == "base-uri 'none'; frame-ancestors 'none'"
+        policy = response.headers["Content-Security-Policy"]
+        assert policy.startswith("base-uri 'none'; frame-ancestors 'none'; script-src-elem 'self'")
+        nonce_match = re.search(r"'nonce-([\w-]+)'", policy)
+        assert nonce_match
+        nonce = nonce_match.group(1)
         body = response.get_data(as_text=True)
+        assert f'<script nonce="{nonce}">window.__apiToken' in body
         assert r'window.__apiToken = "example\"\u003c/script\u003e\u0026";' in body
+        assert nonce not in client.get("/").headers["Content-Security-Policy"]
+        assert response.headers["Cache-Control"] == "no-store"
 
     def test_api_response_has_cache_control(self, tmp_path, monkeypatch):
         """AC-SEC1.2: API responses have no-store cache control."""
