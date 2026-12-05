@@ -114,7 +114,7 @@ class LinkedInSearcher(BaseSearcher):
                     timeout=10000,
                 )
             except PlaywrightTimeoutError:
-                pass
+                logger.debug("LinkedIn job cards did not appear before the wait timed out")
 
             final_url = page.url.lower()
             if "login" in final_url or "authwall" in final_url:

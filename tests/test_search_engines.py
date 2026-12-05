@@ -334,8 +334,8 @@ class TestLinkedInSearcher:
         assert results == []  # The only card raised an exception
 
     @patch("bot.search.linkedin.time.sleep")
-    def test_pagination_clicks_next(self, _sleep):
-        """When next button exists, it clicks and continues."""
+    def test_pagination_uses_url_offsets(self, _sleep):
+        """Fetch successive pages until no job cards are available."""
         page = _make_page()
         card1 = MagicMock()
         card1.get_attribute.return_value = "111"
@@ -347,9 +347,6 @@ class TestLinkedInSearcher:
         company_el = MagicMock()
         company_el.inner_text.return_value = "Corp"
 
-        next_btn = MagicMock()
-        next_btn.is_enabled.return_value = True
-
         # Page 1: card1, Page 2: card2, Page 3: empty
         page.query_selector_all.side_effect = [[card1], [card2], []]
 
@@ -358,8 +355,6 @@ class TestLinkedInSearcher:
                 return title_el
             if "company-name" in selector or "t-black" in selector:
                 return company_el
-            if "Next" in selector or "pagination" in selector:
-                return next_btn
             return None
 
         page.query_selector.side_effect = qs
@@ -367,7 +362,9 @@ class TestLinkedInSearcher:
         searcher = LinkedInSearcher()
         results = list(searcher.search(_make_criteria(), page=page))
         assert len(results) == 2
-        assert next_btn.click.call_count == 2
+        assert page.goto.call_count == 3
+        assert "start=0" in page.goto.call_args_list[0].args[0]
+        assert "start=25" in page.goto.call_args_list[1].args[0]
 
 # ===================================================================
 # IndeedSearcher
@@ -697,7 +694,8 @@ class TestLinkedInApplier:
         job = _make_scored_job("https://www.linkedin.com/jobs/view/123/", "linkedin")
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is False
-        assert "ran out of steps" in result.error_message
+        assert result.manual_required is True
+        assert "manual input" in result.error_message
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_phone_field(self, _sleep):
