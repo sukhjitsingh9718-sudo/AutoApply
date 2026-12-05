@@ -29,6 +29,7 @@ jobs:
           python -m pip --isolated --disable-pip-version-check install --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps -r "$RUNNER_TEMP/bootstrap.txt"
           python -m pip --version
       - name: Resolve and verify native lock
+        if: ${{ hashFiles('lock-fixtures/pylock.linux-x86_64-py311.toml') == '' }}
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/lock-work"
@@ -49,6 +50,40 @@ jobs:
           fi
           grep -F 'DO NOT MATCH THE HASHES' "$RUNNER_TEMP/lock-work/tampered.log"
           (cd "$RUNNER_TEMP/lock-results" && sha256sum pylock.linux-x86_64-py311.toml > SHA256SUMS)
+      - name: Install exact native candidate offline
+        if: ${{ hashFiles('lock-fixtures/pylock.linux-x86_64-py311.toml') != '' }}
+        shell: bash
+        run: |
+          release=lock-fixtures/pylock.linux-x86_64-py311.toml
+          echo "9cafa6da2149d1f223a81a502696fd41bed96ae0e6d4109a37277e713daf19ee  $release" | sha256sum -c -
+          wheelhouse="$RUNNER_TEMP/wheelhouse"
+          python -m pip --isolated --disable-pip-version-check download --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps --dest "$wheelhouse" -r "$RUNNER_TEMP/bootstrap.txt"
+          python -m pip --isolated --disable-pip-version-check download --no-deps --no-build-isolation --dest "$wheelhouse" -r "$release"
+          python - "$release" "$RUNNER_TEMP/locked-runtime.txt" <<'PY'
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          packages = tomllib.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))['packages']
+          with Path(sys.argv[2]).open('w', encoding='utf-8') as output:
+              for package in packages:
+                  artifact = package.get('sdist') or package['wheels'][0]
+                  print(f"{package['name']}=={package['version']} --hash=sha256:{artifact['hashes']['sha256']}", file=output)
+          PY
+          python -m venv "$RUNNER_TEMP/lock-venv"
+          isolated_python="$RUNNER_TEMP/lock-venv/bin/python"
+          offline() {
+            sudo unshare --net -- runuser -u "$(id -un)" -- "$isolated_python" "$@"
+          }
+          mkdir "$RUNNER_TEMP/lock-results"
+          offline -c "import socket; assert set(name for _, name in socket.if_nameindex()) == {'lo'}; print('No external network interface available.')"
+          offline -m pip --isolated --disable-pip-version-check install --no-index --find-links "$wheelhouse" --require-hashes --no-deps -r "$RUNNER_TEMP/bootstrap.txt"
+          offline -m pip --isolated --disable-pip-version-check install --no-index --find-links "$wheelhouse" --require-hashes --no-deps --no-build-isolation -r "$RUNNER_TEMP/locked-runtime.txt"
+          offline -m pip --isolated --disable-pip-version-check install --no-index --no-deps --no-build-isolation -e .
+          offline -m pip --isolated check | tee "$RUNNER_TEMP/lock-results/offline-check.txt"
+          offline -c "import flask, gevent, requests, PIL, playwright.sync_api; print('Runtime imports passed.')" | tee -a "$RUNNER_TEMP/lock-results/offline-check.txt"
+          offline -m pip --isolated list --format=json > "$RUNNER_TEMP/lock-results/installed.json"
+          cp "$release" "$RUNNER_TEMP/lock-results/"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: native-linux-runtime-lock
