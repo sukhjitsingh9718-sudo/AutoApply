@@ -2,7 +2,7 @@
 
 **Automated job application platform that searches, scores, and applies to jobs on your behalf.**
 
-AutoApply searches LinkedIn and Indeed, scores each job against your preferences, generates tailored resumes and cover letters using AI, and submits applications — all running locally on your machine. Your data never leaves your computer.
+AutoApply searches LinkedIn and Indeed, scores each job against your preferences, generates tailored resumes and cover letters using AI, and submits applications — with a dashboard that runs on your computer. Optional cloud AI sends relevant profile or CV content and job details to the selected provider.
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Tests](https://img.shields.io/badge/tests-1385%20passing-brightgreen.svg)](#testing)
@@ -24,7 +24,7 @@ AutoApply searches LinkedIn and Indeed, scores each job against your preferences
 - **Scheduling** — Set days and hours for the bot to run automatically
 - **Accessible** — WCAG 2.1 AA compliant: keyboard navigation, screen reader support, focus management, reduced motion
 - **Internationalization** — Full i18n with JSON locale files, `data-i18n` HTML attributes, and backend `t()` function. Add new languages by copying `static/locales/en.json`
-- **Fully local** — No cloud, no accounts, no telemetry. Everything at `~/.autoapply/`
+- **Local profile storage** — AutoApply stores its profile under `~/.autoapply/`. Optional cloud AI processes document requests using the provider you configure.
 
 ## Quick Start
 
