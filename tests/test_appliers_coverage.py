@@ -239,8 +239,8 @@ class TestLinkedInUploadResumeException:
         assert result.success is True
 
     @patch("bot.apply.base.time.sleep")
-    def test_ran_out_of_steps(self, _sleep):
-        """Lines 129-140: no next button found, breaks out, returns failure."""
+    def test_missing_next_requires_manual_review(self, _sleep):
+        """A missing continuation leaves the application awaiting manual input."""
         page = _make_page("https://www.linkedin.com/jobs/view/123/")
         easy_btn = MagicMock()
 
@@ -256,7 +256,8 @@ class TestLinkedInUploadResumeException:
         job = _make_scored_job("https://www.linkedin.com/jobs/view/123/", "linkedin")
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is False
-        assert "ran out of steps" in result.error_message
+        assert result.manual_required is True
+        assert "manual input" in result.error_message
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_phone_fills_empty(self, _sleep):
