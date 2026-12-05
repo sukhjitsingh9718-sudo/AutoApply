@@ -747,21 +747,17 @@ class Database:
         """Update a KB entry. Returns True if found and updated."""
         sets: list[str] = ["updated_at = CURRENT_TIMESTAMP"]
         params: list = []
-        if text is not None:
-            sets.append("text = ?")
-            params.append(text)
-        if subsection is not None:
-            sets.append("subsection = ?")
-            params.append(subsection)
-        if role_id is not None:
-            sets.append("role_id = ?")
-            params.append(role_id)
-        if job_types is not None:
-            sets.append("job_types = ?")
-            params.append(job_types)
-        if tags is not None:
-            sets.append("tags = ?")
-            params.append(tags)
+        allowed_assignments = (
+            ("text = ?", text),
+            ("subsection = ?", subsection),
+            ("role_id = ?", role_id),
+            ("job_types = ?", job_types),
+            ("tags = ?", tags),
+        )
+        for assignment, value in allowed_assignments:
+            if value is not None:
+                sets.append(assignment)
+                params.append(value)
 
         params.append(entry_id)
         with self._connect() as conn:
@@ -1349,15 +1345,15 @@ class Database:
         """Update a preset. Returns True if found and updated."""
         fields: list[str] = []
         values: list[object] = []
-        if name is not None:
-            fields.append("name = ?")
-            values.append(name)
-        if entry_ids is not None:
-            fields.append("entry_ids = ?")
-            values.append(entry_ids)
-        if template is not None:
-            fields.append("template = ?")
-            values.append(template)
+        allowed_assignments = (
+            ("name = ?", name),
+            ("entry_ids = ?", entry_ids),
+            ("template = ?", template),
+        )
+        for assignment, value in allowed_assignments:
+            if value is not None:
+                fields.append(assignment)
+                values.append(value)
         if not fields:
             return False
         fields.append("updated_at = CURRENT_TIMESTAMP")
@@ -1528,12 +1524,15 @@ class Database:
 
     def record_login_attempt(self, domain: str, success: bool) -> None:
         """Record a login attempt outcome for a portal credential."""
-        col = "login_success_count" if success else "login_failure_count"
-        with self._connect() as conn:
-            conn.execute(
-                f"UPDATE portal_credentials SET {col} = {col} + 1, "
-                "last_login_at = CURRENT_TIMESTAMP, "
-                "updated_at = CURRENT_TIMESTAMP "
-                "WHERE domain = ?",
-                (domain,),
+        if success:
+            query = (
+                "UPDATE portal_credentials SET login_success_count = login_success_count + 1, "
+                "last_login_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE domain = ?"
             )
+        else:
+            query = (
+                "UPDATE portal_credentials SET login_failure_count = login_failure_count + 1, "
+                "last_login_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE domain = ?"
+            )
+        with self._connect() as conn:
+            conn.execute(query, (domain,))
