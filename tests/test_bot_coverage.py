@@ -59,7 +59,10 @@ def _make_config(enabled_platforms=None, apply_mode="full_auto", max_per_day=50,
     cfg.profile.linkedin_url = None
     cfg.profile.portfolio_url = None
     cfg.profile.bio = "A developer."
-    cfg.llm = MagicMock()
+    cfg.llm = MagicMock(
+        provider="anthropic", api_key="synthetic-key",
+        cloud_consent_provider="anthropic", cloud_consent_id="synthetic-grant",
+    )
     return cfg
 
 

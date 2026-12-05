@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
 import requests
+
+from config.settings import CLOUD_PROVIDERS, cloud_dispatch_lock, load_config
 
 logger = logging.getLogger(__name__)
 
@@ -175,17 +178,22 @@ Bio / tone preference: {bio}
 
 
 def check_ai_available(llm_config) -> bool:
-    """Check if an LLM provider is configured with an API key.
+    """Check whether the settings snapshot has a provider-bound cloud grant.
 
     Args:
         llm_config: LLMConfig with provider and api_key fields.
 
     Returns:
-        True if provider and api_key are set, False otherwise.
+        True if the snapshot has a supported provider, API key and grant.
     """
     if not llm_config:
         return False
-    return bool(llm_config.provider and llm_config.api_key)
+    return bool(
+        llm_config.provider in CLOUD_PROVIDERS
+        and llm_config.api_key
+        and getattr(llm_config, "cloud_consent_provider", "") == llm_config.provider
+        and getattr(llm_config, "cloud_consent_id", "")
+    )
 
 
 def validate_api_key(provider: str, api_key: str, model: str | None = None) -> bool:
@@ -224,6 +232,7 @@ def _call_llm(
     model: str,
     prompt: str,
     timeout: int = 120,
+    authorize: Callable[[], None] | None = None,
 ) -> str:
     """Call an LLM API with retry and exponential backoff (D-6).
 
@@ -259,8 +268,13 @@ def _call_llm(
     last_error: Exception | None = None
     for attempt in range(MAX_RETRIES + 1):
         try:
+            if authorize:
+                # Admit one attempt while consent updates are excluded. The admitted
+                # request may complete even if permission changes during transport.
+                with cloud_dispatch_lock:
+                    authorize()
             return call_fn()
-        except _CloudRedirectError:
+        except (_CloudRedirectError, _CloudConsentError):
             raise
         except RuntimeError as e:
             last_error = e
@@ -370,6 +384,9 @@ def _raise_api_error(provider: str, resp: requests.Response) -> None:
     raise RuntimeError(f"{provider} API error ({resp.status_code}): {msg}")
 
 
+class _CloudConsentError(RuntimeError):
+    """The current profile has no matching cloud dispatch grant."""
+
 def invoke_llm(prompt: str, llm_config, timeout_seconds: int = 120) -> str:
     """Generate text using the configured LLM provider.
 
@@ -393,7 +410,23 @@ def invoke_llm(prompt: str, llm_config, timeout_seconds: int = 120) -> str:
     api_key = llm_config.api_key
     model = llm_config.model or DEFAULT_MODELS.get(provider, "")
 
-    return _call_llm(provider, api_key, model, prompt, timeout_seconds)
+    def authorize() -> None:
+        if not check_ai_available(llm_config):
+            raise _CloudConsentError("Cloud processing requires permission for this AI provider.")
+        current = load_config()
+        if (
+            current is None
+            or not check_ai_available(current.llm)
+            or current.llm.cloud_consent_id != llm_config.cloud_consent_id
+            or current.llm.provider != provider
+            or current.llm.api_key != api_key
+            or (current.llm.model or DEFAULT_MODELS[provider]) != model
+        ):
+            raise _CloudConsentError("Cloud processing permission changed. Check AI Provider settings.")
+
+    if not check_ai_available(llm_config):
+        raise _CloudConsentError("Cloud processing requires permission for this AI provider.")
+    return _call_llm(provider, api_key, model, prompt, timeout_seconds, authorize=authorize)
 
 
 def read_all_experience_files(experience_dir: Path) -> str:

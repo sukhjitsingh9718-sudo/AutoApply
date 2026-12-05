@@ -8,7 +8,11 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from threading import RLock
+from uuid import uuid4
 
 from pydantic import BaseModel, model_validator
 
@@ -21,6 +25,8 @@ _logger = logging.getLogger(__name__)
 _keyring_available: bool | None = None  # lazy-init sentinel
 KEYRING_SERVICE = "autoapply"
 KEYRING_KEY_NAME = "llm_api_key"
+CLOUD_PROVIDERS = frozenset({"anthropic", "openai", "google", "deepseek"})
+cloud_dispatch_lock = RLock()
 
 
 def _check_keyring() -> bool:
@@ -119,6 +125,9 @@ class LLMConfig(BaseModel):
     provider: str = ""  # "anthropic" | "openai" | "google" | "deepseek"
     api_key: str = ""
     model: str = ""  # Empty = use default for provider
+    cloud_consent_provider: str = ""
+    cloud_consent_id: str = ""
+    keyring_key_id: str = ""
 
 
 class ResumeReuseConfig(BaseModel):
@@ -174,34 +183,31 @@ def load_config() -> AppConfig | None:
         data = json.load(f)
     config = AppConfig(**data)
 
-    # Retrieve API key from keyring if available
-    if _check_keyring():
+    llm = config.llm
+    if llm.keyring_key_id and llm.provider in CLOUD_PROVIDERS and _check_keyring():
         import keyring
 
-        stored_key = keyring.get_password(KEYRING_SERVICE, KEYRING_KEY_NAME)
-        if stored_key:
-            config.llm.api_key = stored_key
-        elif config.llm.api_key:
-            # Migration: move plaintext key into keyring
-            keyring.set_password(
-                KEYRING_SERVICE, KEYRING_KEY_NAME, config.llm.api_key
-            )
-            _save_config_raw(config, strip_api_key=True)
-            _logger.info("Migrated API key from config.json to OS keyring")
+        llm.api_key = keyring.get_password(KEYRING_SERVICE, f"{KEYRING_KEY_NAME}:{llm.provider}:{llm.keyring_key_id}") or ""
 
     return config
 
 
-def save_config(config: AppConfig) -> None:
-    # Store API key in keyring if possible
-    if config.llm.api_key and _check_keyring():
-        import keyring
+def save_config(config: AppConfig, *, update_llm: bool = False) -> None:
+    with cloud_dispatch_lock:
+        # A schedule or résumé update may hold an older config snapshot.
+        if not update_llm:
+            current = load_config()
+            if current is not None:
+                config.llm = current.llm
+        llm = config.llm
+        if llm.api_key and not llm.keyring_key_id and llm.provider in CLOUD_PROVIDERS and _check_keyring():
+            import keyring
 
-        keyring.set_password(
-            KEYRING_SERVICE, KEYRING_KEY_NAME, config.llm.api_key
-        )
+            key_id = uuid4().hex
+            keyring.set_password(KEYRING_SERVICE, f"{KEYRING_KEY_NAME}:{llm.provider}:{key_id}", llm.api_key)
+            llm.keyring_key_id = key_id
 
-    _save_config_raw(config, strip_api_key=_check_keyring())
+        _save_config_raw(config, strip_api_key=bool(llm.keyring_key_id))
 
 
 def _save_config_raw(config: AppConfig, strip_api_key: bool = False) -> None:
@@ -211,8 +217,17 @@ def _save_config_raw(config: AppConfig, strip_api_key: bool = False) -> None:
     dump = config.model_dump()
     if strip_api_key:
         dump.get("llm", {})["api_key"] = ""
-    with open(config_path, "w", encoding="utf-8") as f:
-        json.dump(dump, f, indent=2)
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=data_dir, delete=False) as file:
+        temp_path = Path(file.name)
+        try:
+            json.dump(dump, file, indent=2)
+            file.flush()
+            os.fsync(file.fileno())
+            file.close()
+            temp_path.replace(config_path)
+        finally:
+            file.close()
+            temp_path.unlink(missing_ok=True)
 
 
 def is_first_run() -> bool:

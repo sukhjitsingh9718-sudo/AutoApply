@@ -31,3 +31,18 @@ test('validating a cloud key reports success without persisting it', async () =>
   assert.equal(elements['llm-key-status'].textContent, 'settings.key_valid');
   assert.equal(elements['btn-validate-key'].disabled, false);
 });
+
+test('changing cloud provider clears the previous key, model, and consent', () => {
+  const elements = {
+    'set-llm-provider': { value: 'deepseek' },
+    'set-llm-api-key': { value: 'previous-key' },
+    'set-llm-model': { value: 'previous-model' },
+    'set-llm-consent': { checked: true },
+    'llm-key-status': { textContent: 'old status' },
+  };
+  const context = vm.createContext({ document: { getElementById: id => elements[id] } });
+  vm.runInContext(source + '\nonLLMProviderChange()', context);
+  assert.equal(elements['set-llm-api-key'].value, '');
+  assert.equal(elements['set-llm-model'].value, '');
+  assert.equal(elements['set-llm-consent'].checked, false);
+});

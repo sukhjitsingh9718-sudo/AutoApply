@@ -66,7 +66,10 @@ def _make_config(
     cfg.profile.linkedin_url = None
     cfg.profile.portfolio_url = None
     cfg.profile.bio = "A developer."
-    cfg.llm = MagicMock()
+    cfg.llm = MagicMock(
+        provider="anthropic", api_key="synthetic-key",
+        cloud_consent_provider="anthropic", cloud_consent_id="synthetic-grant",
+    )
     return cfg
 
 

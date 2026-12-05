@@ -390,7 +390,9 @@ def _generate_docs(scored: ScoredJob, config, profile_dir: Path, db=None):
     skip_cover_letter = not config.bot.cover_letter_enabled
 
     # --- No-AI mode: use configured static resume immediately ---
-    if not config.llm.provider or not config.llm.api_key:
+    from core.ai_engine import check_ai_available
+
+    if not check_ai_available(config.llm):
         if config.profile.fallback_resume_path:
             fallback = Path(config.profile.fallback_resume_path)
             if fallback.exists():
