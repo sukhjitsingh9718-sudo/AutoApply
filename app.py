@@ -64,6 +64,18 @@ def _development_mode() -> bool:
     return not getattr(sys, "frozen", False) and os.environ.get("AUTOAPPLY_DEV") == "1"
 
 
+def _check_write_origin():
+    """Reject cross-origin API writes while allowing explicit non-browser clients."""
+    if not request.path.startswith("/api/") or request.method in {"GET", "HEAD", "OPTIONS"}:
+        return None
+
+    origin = request.headers.get("Origin")
+    if request.headers.get("Sec-Fetch-Site") == "cross-site" or (
+        origin is not None and origin != request.host_url.rstrip("/")
+    ):
+        return jsonify({"error": "Cross-origin API write rejected"}), 403
+
+
 def _check_auth():
     """Verify API token on all /api/* endpoints (except health)."""
     if _development_mode():
@@ -307,6 +319,7 @@ def create_app() -> tuple[Flask, SocketIO]:
 
     # Register auth middleware, rate limiter, security headers, and error handlers
     flask_app.before_request(_check_auth)
+    flask_app.before_request(_check_write_origin)
     flask_app.before_request(_check_rate_limit)
     flask_app.after_request(_add_security_headers)
     flask_app.register_error_handler(Exception, handle_exception)
