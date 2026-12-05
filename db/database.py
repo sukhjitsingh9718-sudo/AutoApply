@@ -156,6 +156,16 @@ CREATE INDEX IF NOT EXISTS idx_pc_domain ON portal_credentials(domain);
 """
 
 
+class _Connection(sqlite3.Connection):
+    """Commit or roll back, then release the handle at the transaction boundary."""
+
+    def __exit__(self, *args):
+        try:
+            return super().__exit__(*args)
+        finally:
+            self.close()
+
+
 class Database:
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
@@ -167,7 +177,7 @@ class Database:
         pass
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        conn = sqlite3.connect(str(self.db_path), check_same_thread=False, factory=_Connection)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA busy_timeout=5000")
