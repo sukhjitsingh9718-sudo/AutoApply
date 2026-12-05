@@ -11,6 +11,7 @@ import atexit
 import logging
 import os
 import secrets as _secrets_mod
+import sys
 import threading
 import time
 
@@ -59,9 +60,13 @@ def _get_or_create_api_token() -> str:
 # Error handlers and auth middleware (module-level for inspect/test access)
 # ---------------------------------------------------------------------------
 
+def _development_mode() -> bool:
+    return not getattr(sys, "frozen", False) and os.environ.get("AUTOAPPLY_DEV") == "1"
+
+
 def _check_auth():
     """Verify API token on all /api/* endpoints (except health)."""
-    if os.environ.get("AUTOAPPLY_DEV"):
+    if _development_mode():
         return None
     if request.path == "/" or request.path.startswith("/static"):
         return None
@@ -133,7 +138,7 @@ _rate_limiter = _RateLimiter()
 
 def _check_rate_limit():
     """Rate limit middleware — returns 429 if limit exceeded."""
-    if os.environ.get("AUTOAPPLY_DEV"):
+    if _development_mode():
         return None
     retry_after = _rate_limiter.check(
         request.remote_addr or "unknown", request.path, request.method
