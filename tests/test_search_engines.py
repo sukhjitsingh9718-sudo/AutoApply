@@ -628,6 +628,13 @@ class TestLinkedInApplier:
         easy_btn = MagicMock()
         submit_btn = MagicMock()
         submit_btn.is_visible.return_value = True
+        body = page.locator.return_value
+        body.inner_text.return_value = "Review application"
+
+        def confirm_submission(**kwargs):
+            body.inner_text.return_value = "Application submitted"
+
+        submit_btn.click.side_effect = confirm_submission
         confirm = MagicMock()
 
         call_n = {"n": 0}
@@ -769,6 +776,13 @@ class TestIndeedApplier:
         apply_btn = MagicMock()
         submit_btn = MagicMock()
         submit_btn.is_visible.return_value = True
+        body = page.locator.return_value
+        body.inner_text.return_value = "Review application"
+
+        def confirm_submission(**kwargs):
+            body.inner_text.return_value = "Application submitted"
+
+        submit_btn.click.side_effect = confirm_submission
 
         def qs(selector):
             if "indeedApply" in selector or "Apply now" in selector:
