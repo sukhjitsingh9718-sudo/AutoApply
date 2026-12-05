@@ -6,6 +6,7 @@ reading, and document generation orchestration.
 
 from __future__ import annotations
 
+import hashlib
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -405,6 +406,26 @@ class TestGenerateDocuments:
         md_path = pdf_path.with_suffix(".md")
         content = md_path.read_text(encoding="utf-8")
         assert "# John Doe" in content
+
+    def test_regeneration_keeps_previous_artifact_and_digest(self, mock_env):
+        markdown = ["# Synthetic first generation\n", "# Synthetic second generation\n"]
+        paths, versions = [], []
+        with patch("core.ai_engine.invoke_llm", side_effect=markdown):
+            for _ in markdown:
+                pdf, _, version = generate_documents(
+                    mock_env["job"], mock_env["profile"],
+                    mock_env["exp_dir"], mock_env["res_dir"], mock_env["cl_dir"],
+                    llm_config=mock_env["llm_config"], skip_cover_letter=True,
+                )
+                paths.append(pdf)
+                versions.append(version)
+
+        assert paths[0] != paths[1]
+        for pdf, version, text in zip(paths, versions, markdown, strict=True):
+            contents = pdf.with_suffix(".md").read_bytes()
+            assert contents == text.encode("utf-8")
+            assert version["resume_md_path"] == str(pdf.with_suffix(".md"))
+            assert version["resume_md_sha256"] == hashlib.sha256(contents).hexdigest()
 
 
 # ===================================================================

@@ -216,34 +216,41 @@ class KnowledgeBase:
                 inserted += 1
         return inserted
 
-    def ingest_entries(self, entries: list[dict], doc_id: int | None = None) -> int:
+    def ingest_entries(
+        self, entries: list[dict], doc_id: int | None = None, *, atomic: bool = False,
+    ) -> int:
         """Insert pre-parsed entries (from resume_parser or manual add).
 
         Args:
             entries: List of dicts with category, text, subsection, job_types, tags.
             doc_id: Optional source document id.
+            atomic: Require valid rows and commit the generated batch together.
 
         Returns:
             Number of entries inserted.
         """
-        inserted = 0
-        for entry in entries:
-            category = entry.get("category", "").strip().lower()
-            text = entry.get("text", "").strip()
-            if category not in VALID_CATEGORIES or not text:
-                continue
-            result = self.db.save_kb_entry(
-                category=category,
-                text=text,
-                subsection=entry.get("subsection"),
-                role_id=entry.get("role_id"),
-                job_types=entry.get("job_types"),
-                tags=entry.get("tags"),
-                source_doc_id=doc_id,
-            )
-            if result is not None:
-                inserted += 1
-        return inserted
+        def normalized_entries():
+            for entry in entries:
+                category = entry.get("category", "").strip().lower()
+                text = entry.get("text", "").strip()
+                if category not in VALID_CATEGORIES or not text:
+                    if atomic:
+                        raise ValueError("Generated résumé entry has an invalid category or text")
+                    continue
+                yield {
+                    "category": category,
+                    "text": text,
+                    "subsection": entry.get("subsection"),
+                    "role_id": entry.get("role_id"),
+                    "job_types": entry.get("job_types"),
+                    "tags": entry.get("tags"),
+                    "source_doc_id": doc_id,
+                }
+
+        if atomic:
+            values = list(normalized_entries())
+            return self.db.save_kb_entries_atomically(values) if values else 0
+        return sum(self.db.save_kb_entry(**row) is not None for row in normalized_entries())
 
     def ingest_generated_resume(self, resume_md_path: Path) -> int:
         """Parse an LLM-generated resume and ingest its entries into KB.

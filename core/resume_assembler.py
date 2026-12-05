@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -437,16 +439,37 @@ def save_assembled_resume(
     return pdf_path
 
 
+class ResumeImportStatus(StrEnum):
+    NO_ENTRIES = "no_entries"
+    DUPLICATES_ONLY = "duplicates_only"
+    IMPORTED = "imported"
+
+
+@dataclass(frozen=True)
+class ResumeImportOutcome:
+    status: ResumeImportStatus
+    inserted_count: int
+
+
 def ingest_llm_resume(
     resume_md: str,
     kb: KnowledgeBase,
     source_doc_id: int | None = None,
 ) -> int:
+    """Ingest a generated resume and return the existing inserted-entry count."""
+    return ingest_llm_resume_outcome(resume_md, kb, source_doc_id).inserted_count
+
+
+def ingest_llm_resume_outcome(
+    resume_md: str,
+    kb: KnowledgeBase,
+    source_doc_id: int | None = None,
+) -> ResumeImportOutcome:
     """Parse an LLM-generated markdown resume and ingest entries into KB.
 
     This is called after a standard LLM generation to grow the KB
     automatically. Each section of the markdown resume is parsed
-    and inserted as a KB entry via kb.ingest_entries().
+    and committed as a single batch via kb.ingest_entries().
 
     Args:
         resume_md: Markdown content of the LLM-generated resume.
@@ -454,14 +477,14 @@ def ingest_llm_resume(
         source_doc_id: Optional document ID for traceability.
 
     Returns:
-        Number of entries inserted.
+        A result distinguishing empty parses, duplicates and inserted entries.
     """
     from core.resume_parser import parse_resume_md
 
     sections = parse_resume_md(resume_md)
     if not sections:
         logger.debug("No sections parsed from LLM resume")
-        return 0
+        return ResumeImportOutcome(ResumeImportStatus.NO_ENTRIES, 0)
 
     # Tag all entries as LLM-generated
     for section in sections:
@@ -471,6 +494,7 @@ def ingest_llm_resume(
         else:
             section["tags"] = json.dumps(["llm-generated"])
 
-    count = kb.ingest_entries(sections, doc_id=source_doc_id)
+    count = kb.ingest_entries(sections, doc_id=source_doc_id, atomic=True)
     logger.info("Ingested %d entries from LLM resume into KB", count)
-    return count
+    status = ResumeImportStatus.IMPORTED if count else ResumeImportStatus.DUPLICATES_ONLY
+    return ResumeImportOutcome(status, count)

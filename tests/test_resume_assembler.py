@@ -6,18 +6,24 @@ with reuse_source/source_entry_ids columns.
 """
 
 import json
+import sqlite3
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from config.settings import ResumeReuseConfig
+from core.knowledge_base import KnowledgeBase
 from core.resume_assembler import (
+    ResumeImportOutcome,
+    ResumeImportStatus,
     _build_context,
     _select_entries,
     assemble_resume,
     ingest_llm_resume,
+    ingest_llm_resume_outcome,
     save_assembled_resume,
 )
+from db.database import Database
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -405,6 +411,7 @@ class TestIngestLlmResume:
 
         assert count == 3
         kb.ingest_entries.assert_called_once()
+        assert kb.ingest_entries.call_args.kwargs["atomic"] is True
 
     def test_ingest_empty_resume(self):
         kb = MagicMock()
@@ -412,6 +419,20 @@ class TestIngestLlmResume:
             count = ingest_llm_resume("", kb)
         assert count == 0
         kb.ingest_entries.assert_not_called()
+
+    @pytest.mark.parametrize(("sections", "inserted", "expected"), [
+        ([], 0, ResumeImportStatus.NO_ENTRIES),
+        ([{"category": "skill", "text": "Synthetic skill"}], 0, ResumeImportStatus.DUPLICATES_ONLY),
+        ([{"category": "skill", "text": "Synthetic skill"}], 1, ResumeImportStatus.IMPORTED),
+    ])
+    def test_typed_outcome_distinguishes_empty_duplicate_and_imported(
+        self, sections, inserted, expected,
+    ):
+        kb = MagicMock()
+        kb.ingest_entries.return_value = inserted
+        with patch("core.resume_parser.parse_resume_md", return_value=[row.copy() for row in sections]):
+            assert ingest_llm_resume_outcome("Synthetic résumé", kb) == ResumeImportOutcome(expected, inserted)
+        assert kb.ingest_entries.call_count == int(bool(sections))
 
     def test_ingest_tags_entries_as_llm_generated(self):
         kb = MagicMock()
@@ -426,6 +447,62 @@ class TestIngestLlmResume:
         # Verify the entries passed to ingest_entries have llm-generated tag
         call_args = kb.ingest_entries.call_args[0][0]
         assert any("llm-generated" in str(e.get("tags", "")) for e in call_args)
+
+    def test_generated_import_rolls_back_nonduplicate_failure(self, tmp_path, monkeypatch):
+        db = Database(tmp_path / "resume.sqlite")
+        kb = KnowledgeBase(db)
+        preserved_id = db.save_kb_entry("skill", "Existing synthetic entry", tags='["preserved"]')
+        preserved = kb.get_entry(preserved_id)
+        sections = [
+            {"category": "skill", "text": "First synthetic entry"},
+            {"category": "skill", "text": "Second synthetic entry"},
+        ]
+        monkeypatch.setattr("core.resume_parser.parse_resume_md", lambda _text: [row.copy() for row in sections])
+        with db._connect() as connection:
+            connection.execute("""
+                CREATE TRIGGER synthetic_rejection BEFORE INSERT ON knowledge_base
+                WHEN NEW.text = 'Second synthetic entry'
+                BEGIN SELECT RAISE(ABORT, 'synthetic nonduplicate failure'); END
+            """)
+
+        with pytest.raises(sqlite3.IntegrityError, match="synthetic nonduplicate failure"):
+            ingest_llm_resume("Synthetic résumé", kb)
+
+        assert kb.get_all_entries() == [preserved]
+
+    def test_generated_import_replays_without_updating_existing_rows(self, tmp_path, monkeypatch):
+        db = Database(tmp_path / "resume.sqlite")
+        kb = KnowledgeBase(db)
+        preserved_id = db.save_kb_entry("skill", "Existing synthetic entry", tags='["preserved"]')
+        preserved = kb.get_entry(preserved_id)
+        sections = [
+            {"category": " Skill ", "text": " Existing synthetic entry "},
+            {"category": "skill", "text": "New synthetic entry"},
+        ]
+        monkeypatch.setattr("core.resume_parser.parse_resume_md", lambda _text: [row.copy() for row in sections])
+
+        assert ingest_llm_resume("Synthetic résumé", kb) == 1
+        assert ingest_llm_resume("Synthetic résumé", kb) == 0
+        assert kb.get_entry(preserved_id) == preserved
+        assert {entry["text"] for entry in kb.get_all_entries()} == {
+            "Existing synthetic entry", "New synthetic entry",
+        }
+        assert kb.ingest_entries(sections) == 0  # Legacy caller still ignores true duplicates.
+
+    def test_generated_validation_rejects_batch_while_legacy_skips_bad_rows(self, tmp_path, monkeypatch):
+        kb = KnowledgeBase(Database(tmp_path / "resume.sqlite"))
+        sections = [
+            {"category": "skill", "text": "Valid synthetic entry"},
+            {"category": "unsupported", "text": "Invalid synthetic entry"},
+        ]
+        monkeypatch.setattr("core.resume_parser.parse_resume_md", lambda _text: [row.copy() for row in sections])
+
+        with pytest.raises(ValueError, match="invalid category or text"):
+            ingest_llm_resume("Synthetic résumé", kb)
+
+        assert kb.get_all_entries() == []
+        assert kb.ingest_entries(sections) == 1
+        assert [entry["text"] for entry in kb.get_all_entries()] == ["Valid synthetic entry"]
 
 
 # ---------------------------------------------------------------------------

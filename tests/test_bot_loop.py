@@ -7,12 +7,17 @@ Requirement traceability:
 
 from __future__ import annotations
 
+import hashlib
+import logging
 from dataclasses import dataclass
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from bot.apply.base import ApplyResult
 from bot.state import BotState
 from core.filter import ScoredJob
+from core.resume_assembler import ResumeImportOutcome, ResumeImportStatus
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -419,6 +424,105 @@ class TestRunBotMainLoop:
         mock_searcher_instance.search.side_effect = _search
         mock_searcher_cls.return_value = mock_searcher_instance
         return state, mock_searcher_cls
+
+    @pytest.mark.parametrize(("reuse", "status", "expected_warning"), [
+        (True, None, "could not finish"),
+        (True, ResumeImportStatus.NO_ENTRIES, "no usable entries"),
+        (True, ResumeImportStatus.DUPLICATES_ONLY, None),
+        (True, ResumeImportStatus.IMPORTED, None),
+        (False, ResumeImportStatus.DUPLICATES_ONLY, None),
+    ])
+    def test_resume_import_feedback_preserves_documents(
+        self, tmp_path, monkeypatch, caplog, reuse, status, expected_warning,
+    ):
+        from bot import bot
+
+        raw = FakeRawJob()
+        state, searcher = self._make_bot_state_with_searcher([raw])
+        config = _make_config(enabled_platforms=["linkedin"])
+        config.resume_reuse.enabled = reuse
+        resume = tmp_path / "resume.pdf"
+        resume.write_bytes(b"synthetic resume")
+        resume.with_suffix(".md").write_text("Synthetic resume markdown", encoding="utf-8")
+        generate = MagicMock(return_value=(resume, None, {}))
+        ingest = MagicMock()
+        if status is None:
+            ingest.side_effect = RuntimeError("Synthetic private failure details")
+        else:
+            ingest.return_value = ResumeImportOutcome(status, int(status is ResumeImportStatus.IMPORTED))
+        apply = MagicMock(return_value=ApplyResult(success=True))
+        events, db = MagicMock(), MagicMock()
+        caplog.set_level(logging.DEBUG)
+
+        monkeypatch.setattr(bot, "BrowserManager", MagicMock())
+        monkeypatch.setattr(bot, "SEARCHERS", {"linkedin": searcher})
+        monkeypatch.setattr(bot, "score_job", lambda *_: _make_scored(raw))
+        monkeypatch.setattr(bot, "_save_job_description", lambda *_: None)
+        monkeypatch.setattr(bot, "_try_kb_assembly", lambda *_: None)
+        monkeypatch.setattr(bot, "_apply_to_job", apply)
+        monkeypatch.setattr(bot, "_save_application", MagicMock())
+        monkeypatch.setattr("core.ai_engine.generate_documents", generate)
+        monkeypatch.setattr("core.resume_assembler.ingest_llm_resume_outcome", ingest)
+
+        bot.run_bot(state, config, db, emit_func=events)
+
+        assert apply.call_args.args[1] == resume
+        assert resume.read_bytes() == b"synthetic resume"
+        assert ingest.call_count == int(reuse)
+        warnings = [event.args[1] for event in events.call_args_list if event.args[1]["type"] == "WARNING"]
+        if expected_warning is None:
+            assert warnings == []
+            return
+
+        assert len(warnings) == 1
+        message = warnings[0]["message"]
+        assert expected_warning in message
+        assert "knowledge base" in message
+        assert "generated resume is still available" in message
+        assert "Synthetic private failure details" not in f"{message} {caplog.text}"
+        db.save_feed_event.assert_any_call(
+            event_type="WARNING",
+            job_title=raw.title,
+            company=raw.company,
+            platform=raw.platform,
+            message=message,
+        )
+
+    @pytest.mark.parametrize(
+        "artifact_change", ["unchanged", "different_markdown", "missing_markdown", "missing_pdf"],
+    )
+    def test_resume_import_checks_generated_version(self, tmp_path, artifact_change):
+        from bot import bot
+
+        original = b"Synthetic version from generation"
+        resume = tmp_path / "version.pdf"
+        if artifact_change != "missing_pdf":
+            resume.write_bytes(b"Synthetic PDF fixture")
+        if artifact_change != "missing_markdown":
+            contents = b"Synthetic overwritten Markdown" if artifact_change == "different_markdown" else original
+            resume.with_suffix(".md").write_bytes(contents)
+        config = _make_config(enabled_platforms=["linkedin"])
+        config.resume_reuse.enabled = True
+
+        with patch(
+            "core.resume_assembler.ingest_llm_resume_outcome",
+            return_value=ResumeImportOutcome(ResumeImportStatus.IMPORTED, 1),
+        ) as ingest:
+            warning = bot._ingest_llm_output(
+                resume, config, MagicMock(),
+                expected_sha256=hashlib.sha256(original).hexdigest(),
+            )
+
+        if artifact_change == "unchanged":
+            ingest.assert_called_once()
+            assert ingest.call_args.args[0] == original.decode("utf-8")
+            assert warning is None
+            return
+
+        ingest.assert_not_called()
+        assert warning is not None
+        assert "knowledge base" in warning
+        assert "Synthetic" not in warning
 
     @patch("bot.bot.time.sleep")
     @patch("bot.bot._save_job_description", return_value=None)

@@ -9,10 +9,14 @@ Falls back to static templates when no API key is configured.
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import os
+import re
 import time
 from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 
 import requests
 
@@ -440,8 +444,8 @@ def generate_documents(
 
     Returns:
         Tuple of (resume_pdf_path, cover_letter_txt_path | None, version_meta).
-        version_meta contains resume_md_path, resume_pdf_path, llm_provider,
-        and llm_model for resume version recording (FR-118).
+        version_meta contains document paths, the Markdown SHA-256 digest and
+        provider/model information for resume version recording (FR-118).
 
     Raises:
         RuntimeError: If LLM invocation fails.
@@ -450,9 +454,10 @@ def generate_documents(
 
     experience_content = read_all_experience_files(experience_dir)
 
-    safe_company = job.raw.company.replace(" ", "-").lower()
+    safe_job = re.sub(r"[^\w-]+", "-", str(job.id))[:32]
+    safe_company = re.sub(r"[^\w-]+", "-", job.raw.company.lower())[:40]
     date_str = datetime.now().strftime("%Y-%m-%d")
-    base_name = f"{job.id}_{safe_company}_{date_str}"
+    base_name = f"{safe_job}_{safe_company}_{date_str}_{uuid4().hex}"
 
     # Ensure output directories exist
     output_dir_resumes.mkdir(parents=True, exist_ok=True)
@@ -477,7 +482,11 @@ def generate_documents(
     # Save resume Markdown + PDF
     resume_md_path = output_dir_resumes / f"{base_name}.md"
     resume_pdf_path = output_dir_resumes / f"{base_name}.pdf"
-    resume_md_path.write_text(resume_md_text, encoding="utf-8")
+    markdown = resume_md_text.encode("utf-8")
+    with resume_md_path.open("xb") as markdown_file:
+        markdown_file.write(markdown)
+        markdown_file.flush()
+        os.fsync(markdown_file.fileno())
     render_resume_to_pdf(resume_md_text, resume_pdf_path)
 
     # Generate and save cover letter (unless disabled)
@@ -494,6 +503,7 @@ def generate_documents(
 
     version_meta = {
         "resume_md_path": str(resume_md_path),
+        "resume_md_sha256": hashlib.sha256(markdown).hexdigest(),
         "resume_pdf_path": str(resume_pdf_path),
         "llm_provider": llm_provider,
         "llm_model": llm_model,

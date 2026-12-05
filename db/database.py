@@ -251,6 +251,7 @@ class Database:
         llm_model: str | None,
         reuse_source: str | None = None,
         source_entry_ids: str | None = None,
+        resume_md_sha256: str | None = None,
     ) -> int:
         """Insert a resume version record. Returns the new id."""
         with self._connect() as conn:
@@ -270,6 +271,11 @@ class Database:
                     reuse_source, source_entry_ids,
                 ),
             )
+            if resume_md_sha256 is not None:
+                conn.execute(
+                    "INSERT INTO resume_artifact_provenance (version_id, markdown_sha256) VALUES (?, ?)",
+                    (cursor.lastrowid, resume_md_sha256),
+                )
             return cursor.lastrowid  # type: ignore[return-value]
 
     def get_resume_versions(
@@ -544,6 +550,22 @@ class Database:
                 return cursor.lastrowid  # type: ignore[return-value]
             except sqlite3.IntegrityError:
                 return None  # duplicate (category, text)
+
+    def save_kb_entries_atomically(self, entries: list[dict]) -> int:
+        """Insert a generated batch together, ignoring only duplicate category/text pairs."""
+        with self._connect() as conn:
+            cursor = conn.executemany(
+                """
+                INSERT INTO knowledge_base (
+                    category, text, subsection, role_id, job_types, tags, source_doc_id
+                ) VALUES (
+                    :category, :text, :subsection, :role_id, :job_types, :tags, :source_doc_id
+                )
+                ON CONFLICT(category, text) DO NOTHING
+                """,
+                entries,
+            )
+            return cursor.rowcount
 
     def get_kb_entries(
         self,
