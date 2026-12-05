@@ -13,6 +13,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 if TYPE_CHECKING:
     from config.settings import UserProfile
@@ -28,6 +29,7 @@ _CONFIRMATION_TEXT = re.compile(
     r"(?:your )?application (?:(?:has been|was) )?(?:successfully )?(?:submitted|received)"
     r"|thank you for (?:applying|your application)"
 )
+_ConfirmationSnapshot = tuple[tuple[str, str, int], bool]
 
 
 @dataclass
@@ -137,9 +139,29 @@ class BaseApplier(ABC):
             for line in text.splitlines()
         )
 
-    def _confirmed_outcome(self, previously_visible: bool | None) -> ApplyResult:
-        if previously_visible is False and self._confirmation_visible() is True:
-            return ApplyResult(success=True)
+    def _confirmation_snapshot(self) -> _ConfirmationSnapshot | None:
+        """Read confirmation evidence from a stable, credential-free web URL."""
+        try:
+            url = self.page.url
+            if not isinstance(url, str):
+                return None
+            parsed = urlsplit(url)
+            default_port = {"https": 443, "http": 80}.get(parsed.scheme)
+            if default_port is None or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+                return None
+            port = parsed.port
+            visible = self._confirmation_visible()
+            if visible is not None and self.page.url == url:
+                return (parsed.scheme, parsed.hostname, default_port if port is None else port), visible
+        except Exception:
+            return None
+        return None
+
+    def _confirmed_outcome(self, previous: _ConfirmationSnapshot | None) -> ApplyResult:
+        if previous is not None and not previous[1]:
+            current = self._confirmation_snapshot()
+            if current is not None and current[0] == previous[0] and current[1]:
+                return ApplyResult(success=True)
         return ApplyResult(
             success=False, manual_required=True,
             error_message="Submission outcome unconfirmed. Check the portal before retrying.",

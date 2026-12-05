@@ -79,7 +79,7 @@ class LeverApplier(BaseApplier):
                 error_message="Submit button not found on Lever form",
             )
 
-        previously_visible = self._confirmation_visible()
+        confirmation_before_click = self._confirmation_snapshot()
         submit_btn.click()
         self._random_pause(2, 4)
 
@@ -95,7 +95,7 @@ class LeverApplier(BaseApplier):
                 error_message=f"Lever form error: {error_text}",
             )
 
-        return self._confirmed_outcome(previously_visible)
+        return self._confirmed_outcome(confirmation_before_click)
 
     def _fill_form_fields(self, profile) -> None:
         """Fill Lever standard personal info fields."""

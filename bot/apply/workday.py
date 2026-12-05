@@ -83,10 +83,10 @@ class WorkdayApplier(BaseApplier):
             # Try to advance to next step
             if not self._click_next_or_submit():
                 # Maybe we're on the final review page — try submit
+                confirmation_before_click = self._confirmation_snapshot()
                 if self._click_submit():
                     self._random_pause(3, 5)
-                    if self._is_submitted():
-                        return ApplyResult(success=True)
+                    return self._confirmed_outcome(confirmation_before_click)
                 break
 
             self._random_pause(1, 3)

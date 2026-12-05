@@ -550,6 +550,7 @@ class TestWorkdayCoverageGaps:
     def test_submit_on_final_review_page(self, _sleep):
         """Lines 112-116: click_submit succeeds on final review page."""
         page = _make_page()
+        page.locator.return_value.inner_text.side_effect = ["Review application", "Application submitted"]
         step = {"n": 0}
 
         def qs(selector):

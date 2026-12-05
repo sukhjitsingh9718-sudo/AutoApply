@@ -70,7 +70,7 @@ class AshbyApplier(BaseApplier):
                 error_message="Submit button not found on Ashby form",
             )
 
-        previously_visible = self._confirmation_visible()
+        confirmation_before_click = self._confirmation_snapshot()
         submit_btn.click()
         self._random_pause(2, 4)
 
@@ -81,7 +81,7 @@ class AshbyApplier(BaseApplier):
             'text="Thank you for applying"',
             timeout=5000,
         )
-        outcome = self._confirmed_outcome(previously_visible)
+        outcome = self._confirmed_outcome(confirmation_before_click)
         if outcome.success:
             return outcome
 
