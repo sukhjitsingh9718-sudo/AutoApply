@@ -14,7 +14,10 @@ import json
 import logging
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
+
+import pytest
 
 from config.settings import (
     AppConfig,
@@ -850,27 +853,46 @@ class TestLoginURLValidation:
         )
         assert resp.status_code == 400
 
-    def test_accepts_valid_linkedin_url(self, tmp_path, monkeypatch):
-        """AC-SEC3.3: Valid LinkedIn URLs are accepted."""
+    @pytest.mark.parametrize("chrome_available", [False, True])
+    def test_accepts_valid_linkedin_url(self, tmp_path, monkeypatch, chrome_available):
+        """AC-SEC3.3: Accept a valid URL without launching a real browser."""
         monkeypatch.setattr("config.settings.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("app.get_data_dir", lambda: tmp_path)
         monkeypatch.setattr("routes.profile.get_data_dir", lambda: tmp_path)
-        monkeypatch.setattr("routes.login._find_system_chrome", lambda: None)
 
         _write_config(tmp_path)
 
         from app import app
+        from routes import login
+
+        chrome_path = str(tmp_path / "mock-chromium")
+        process = MagicMock(pid=1234)
+        launch = MagicMock(return_value=process)
+        devnull = login.subprocess.DEVNULL
+        monkeypatch.setattr(login, "_find_chrome_executable", lambda: chrome_path if chrome_available else None)
+        monkeypatch.setattr(login, "get_data_dir", lambda: tmp_path)
+        monkeypatch.setattr(login, "subprocess", SimpleNamespace(Popen=launch, DEVNULL=devnull))
+        monkeypatch.setattr(login.app_state, "login_proc", None)
 
         app.config["TESTING"] = True
         client = app.test_client()
 
-        # Will fail with 500 (no Chrome) but NOT 400 — URL validation passes
-        resp = client.post(
-            "/api/login/open",
-            data=json.dumps({"url": "https://www.linkedin.com/login"}),
-            content_type="application/json",
-        )
-        assert resp.status_code == 500  # No Chrome, but URL was accepted
+        url = "https://www.linkedin.com/login"
+        resp = client.post("/api/login/open", json={"url": url})
+        if not chrome_available:
+            assert resp.status_code == 500
+            assert resp.json == {"error": login.t("errors.chrome_not_found")}
+            launch.assert_not_called()
+            return
+
+        assert resp.status_code == 200
+        assert resp.json == {"status": "opening"}
+        launch.assert_called_once()
+        args = launch.call_args.args[0]
+        assert args[0] == chrome_path
+        assert f"--user-data-dir={tmp_path / 'browser_profile'}" in args
+        assert args[-1] == url
+        assert login.app_state.login_proc is process
 
     def test_ci_workflow_runs_pytest(self):
         """AC-ME1.1: CI workflow runs pytest."""
