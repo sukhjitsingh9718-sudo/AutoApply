@@ -13,13 +13,15 @@ def check_python_version() -> None:
 
 
 def install_requirements() -> None:
-    requirements_path = Path(__file__).parent / "requirements.txt"
+    project_root = Path(__file__).resolve().parent
+    requirements_path = project_root / "requirements.txt"
     if not requirements_path.exists():
         print("requirements.txt not found")
         sys.exit(1)
     print("Installing Python dependencies...")
     subprocess.check_call(
-        [sys.executable, "-m", "pip", "install", "-r", str(requirements_path)]
+        [sys.executable, "-m", "pip", "install", "-r", str(requirements_path)],
+        cwd=project_root,
     )
     print("Dependencies installed successfully.")
 
