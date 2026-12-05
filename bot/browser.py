@@ -65,6 +65,9 @@ class BrowserManager:
         """
         if self._page and not self._page.is_closed():
             return self._page
+        if self._context is not None:
+            self._page = self._context.new_page()
+            return self._page
 
         try:
             from playwright.sync_api import sync_playwright
@@ -112,12 +115,18 @@ class BrowserManager:
                 )
             raise
 
+        self._context.on("close", self._on_context_closed)
         self._page = self._context.new_page()
         logger.info(
             "Browser started (headless=%s, profile=%s)",
             self.headless, self.profile_dir,
         )
         return self._page
+
+    def _on_context_closed(self, context: Any) -> None:
+        if self._context is context:
+            self._context = None
+            self._page = None
 
     def close(self) -> None:
         """Close the browser context and cleanup Playwright."""
