@@ -6,13 +6,13 @@ Implements: FR-015 (health check), FR-016 (shutdown), FR-017 (index page).
 from __future__ import annotations
 
 import os
-import secrets
 import signal
 
 from flask import Blueprint, abort, jsonify, render_template, request
 from flask_socketio import emit
 
 import app_state
+from core.dashboard_socketio import DashboardSocketIO
 from core.i18n import get_available_locales, get_locale, set_locale, t
 
 lifecycle_bp = Blueprint("lifecycle", __name__)
@@ -68,18 +68,19 @@ def shutdown():
     return jsonify({"status": "shutting_down"})
 
 
-def register_socketio_handlers(socketio):
+def register_socketio_handlers(socketio: DashboardSocketIO):
     """Register SocketIO event handlers. Called by create_app()."""
     @socketio.on("connect")
     def handle_connect(auth=None):
         token = auth.get("token") if isinstance(auth, dict) else None
-        expected = app_state.api_token
-        if not isinstance(token, str) or not token.isascii() or not expected or not expected.isascii():
-            return False
-        if not secrets.compare_digest(token, expected):
+        if not socketio.authorize_dashboard(request.sid, token):
             return False
         status_dict = app_state.bot_state.get_status_dict()
         status_dict["schedule_enabled"] = (
             app_state.bot_scheduler.running if app_state.bot_scheduler else False
         )
         emit("bot_status", status_dict)
+
+    @socketio.on("disconnect")
+    def handle_disconnect(reason=None):
+        socketio.forget_dashboard(request.sid)

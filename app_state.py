@@ -13,14 +13,13 @@ import re
 import subprocess
 import threading
 
-from flask_socketio import SocketIO
-
 from bot.state import BotState
+from core.dashboard_socketio import DashboardSocketIO
 from core.scheduler import BotScheduler
 from db.database import Database
 
 # Populated by create_app() —————————————————————————————————————————————
-socketio: SocketIO | None = None
+socketio: DashboardSocketIO | None = None
 db: Database | None = None
 bot_state: BotState = BotState()
 bot_scheduler: BotScheduler | None = None

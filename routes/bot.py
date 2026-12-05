@@ -57,10 +57,10 @@ def _scheduler_start_bot() -> str:
                 return
 
             def _emit(event_name, data):
-                sio.emit(event_name, data)
+                sio.publish_dashboard(event_name, data)
                 status_dict = app_state.bot_state.get_status_dict()
                 status_dict["ai_available"] = check_ai_available()
-                sio.emit("bot_status", status_dict)
+                sio.publish_dashboard("bot_status", status_dict)
 
             try:
                 run_bot(state=app_state.bot_state, config=config, db=db, emit_func=_emit)
@@ -68,7 +68,7 @@ def _scheduler_start_bot() -> str:
                 app_state.bot_state.stop()
                 status_dict = app_state.bot_state.get_status_dict()
                 status_dict["ai_available"] = check_ai_available()
-                sio.emit("bot_status", status_dict)
+                sio.publish_dashboard("bot_status", status_dict)
 
         app_state.bot_thread = threading.Thread(target=_run, daemon=True, name="bot-worker")
         app_state.bot_thread.start()
