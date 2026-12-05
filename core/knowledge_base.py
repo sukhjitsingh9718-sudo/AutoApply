@@ -155,12 +155,12 @@ class KnowledgeBase:
             if not isinstance(entry, dict):
                 continue
             category = entry.get("category")
-            text = entry.get("text")
-            if not isinstance(category, str) or not isinstance(text, str):
+            entry_text = entry.get("text")
+            if not isinstance(category, str) or not isinstance(entry_text, str):
                 continue
             category = category.strip().lower()
-            text = text.strip()
-            if category not in VALID_CATEGORIES or not text:
+            entry_text = entry_text.strip()
+            if category not in VALID_CATEGORIES or not entry_text:
                 continue
             metadata = {
                 name: entry.get(name)
@@ -173,7 +173,7 @@ class KnowledgeBase:
                 continue
             valid.append({
                 "category": category,
-                "text": text,
+                "text": entry_text,
                 **metadata,
                 "job_types": json.dumps(job_types),
             })
