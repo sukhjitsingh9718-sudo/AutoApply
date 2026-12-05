@@ -6,7 +6,7 @@ Implements: FR-041 (bot state machine), FR-089 (browser handoff login gate).
 from __future__ import annotations
 
 import threading
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 
 class BotState:
@@ -14,6 +14,7 @@ class BotState:
         self._lock = threading.Lock()
         self._status: str = "stopped"
         self._stop_flag: bool = False
+        self._counter_date = date.today()
         self._jobs_found_today: int = 0
         self._applied_today: int = 0
         self._start_time: datetime | None = None
@@ -45,11 +46,13 @@ class BotState:
     @property
     def jobs_found_today(self) -> int:
         with self._lock:
+            self._rollover_day()
             return self._jobs_found_today
 
     @property
     def applied_today(self) -> int:
         with self._lock:
+            self._rollover_day()
             return self._applied_today
 
     @property
@@ -60,6 +63,7 @@ class BotState:
     @property
     def errors_today(self) -> int:
         with self._lock:
+            self._rollover_day()
             return self._errors_today
 
     @property
@@ -109,21 +113,34 @@ class BotState:
 
     def increment_found(self) -> None:
         with self._lock:
+            self._rollover_day()
             self._jobs_found_today += 1
 
     def increment_applied(self) -> None:
         with self._lock:
+            self._rollover_day()
             self._applied_today += 1
 
     def increment_errors(self) -> None:
         with self._lock:
+            self._rollover_day()
             self._errors_today += 1
+
+    def _rollover_day(self) -> None:
+        """Align counters to the legacy scheduler's local day. Hold _lock."""
+        today = date.today()
+        if today != self._counter_date:
+            self._reset_daily_counters(today)
+
+    def _reset_daily_counters(self, day: date) -> None:
+        self._counter_date = day
+        self._jobs_found_today = 0
+        self._applied_today = 0
+        self._errors_today = 0
 
     def reset_daily(self) -> None:
         with self._lock:
-            self._jobs_found_today = 0
-            self._applied_today = 0
-            self._errors_today = 0
+            self._reset_daily_counters(date.today())
 
     def begin_review(self, context: dict | None = None) -> None:
         """Signal that the bot is waiting for a user review decision."""
@@ -204,6 +221,7 @@ class BotState:
 
     def get_status_dict(self) -> dict:
         with self._lock:
+            self._rollover_day()
             uptime_seconds = 0.0
             if self._start_time is not None:
                 uptime_seconds = (datetime.now(timezone.utc) - self._start_time).total_seconds()
