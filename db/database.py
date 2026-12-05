@@ -1049,6 +1049,12 @@ class Database:
         funnel_statuses = ("applied",) + interview_statuses + offer_statuses
 
         with self._connect() as conn:
+            # SQLite's weekday modifier returns the same date when it is
+            # already Monday. Move back six days before rounding forward.
+            current_week_start, previous_week_start = conn.execute(
+                "SELECT date('now', '-6 days', 'weekday 1'), date('now', '-13 days', 'weekday 1')"
+            ).fetchone()
+
             # --- Summary metrics ---
             total = conn.execute("SELECT COUNT(*) FROM applications").fetchone()[0]
 
@@ -1058,7 +1064,8 @@ class Database:
             avg_score = round(avg_row["avg_score"], 1) if avg_row["avg_score"] is not None else None
 
             this_week = conn.execute(
-                "SELECT COUNT(*) FROM applications WHERE applied_at >= date('now', 'weekday 1', '-7 days')"
+                "SELECT COUNT(*) FROM applications WHERE applied_at >= ?",
+                (current_week_start,),
             ).fetchone()[0]
 
             applied_count = conn.execute(
@@ -1181,9 +1188,9 @@ class Database:
                   SUM(CASE WHEN status IN (?,?,?) THEN 1 ELSE 0 END) as interviews,
                   ROUND(AVG(match_score), 1) as avg_score
                 FROM applications
-                WHERE applied_at >= date('now', 'weekday 1', '-7 days')
+                WHERE applied_at >= ?
                 """,
-                interview_statuses,
+                (*interview_statuses, current_week_start),
             ).fetchone()
 
             previous_row = conn.execute(
@@ -1192,10 +1199,9 @@ class Database:
                   SUM(CASE WHEN status IN (?,?,?) THEN 1 ELSE 0 END) as interviews,
                   ROUND(AVG(match_score), 1) as avg_score
                 FROM applications
-                WHERE applied_at >= date('now', 'weekday 1', '-14 days')
-                  AND applied_at < date('now', 'weekday 1', '-7 days')
+                WHERE applied_at >= ? AND applied_at < ?
                 """,
-                interview_statuses,
+                (*interview_statuses, previous_week_start, current_week_start),
             ).fetchone()
 
             cur = {
