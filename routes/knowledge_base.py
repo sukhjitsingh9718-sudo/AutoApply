@@ -14,8 +14,10 @@ import tempfile
 import threading
 import uuid
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 from flask import Blueprint, abort, jsonify, request
+from werkzeug.datastructures import FileStorage
 
 import app_state
 from config.settings import load_config
@@ -28,6 +30,9 @@ kb_bp = Blueprint("knowledge_base", __name__)
 # Allowed upload extensions
 _ALLOWED_EXTENSIONS = {"pdf", "docx", "txt", "md"}
 _MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 10 MB
+_MAX_DOCX_EXPANDED_SIZE = 64 * 1024 * 1024
+_MAX_DOCX_ENTRIES = 2048
+_DOCX_REQUIRED_PARTS = {"[Content_Types].xml", "word/document.xml"}
 
 
 def _get_db():
@@ -44,6 +49,27 @@ def _allowed_file(filename: str) -> bool:
 def _safe_filename(filename: str) -> str:
     """Sanitize filename — allow only alphanumeric, dash, underscore, dot."""
     return re.sub(r"[^a-zA-Z0-9._-]", "_", filename)[:100]
+
+
+def _validate_upload_contents(file: FileStorage, filename: str) -> None:
+    """Check binary document type and declared expansion before processing."""
+    extension = filename.rsplit(".", 1)[1].lower()
+    try:
+        if extension == "pdf" and file.read(5) != b"%PDF-":
+            abort(400, description=t("kb.upload_error", error="Invalid PDF document"))
+        if extension == "docx":
+            with ZipFile(file.stream) as document:
+                members = document.infolist()
+                if len(members) > _MAX_DOCX_ENTRIES or sum(
+                    member.file_size for member in members
+                ) > _MAX_DOCX_EXPANDED_SIZE:
+                    abort(413, description=t("kb.upload_error", error="DOCX exceeds expansion limit"))
+                if not _DOCX_REQUIRED_PARTS.issubset(document.namelist()):
+                    abort(400, description=t("kb.upload_error", error="Invalid DOCX document"))
+    except BadZipFile:
+        abort(400, description=t("kb.upload_error", error="Invalid DOCX document"))
+    finally:
+        file.seek(0)
 
 
 # ---------------------------------------------------------------------------
@@ -119,6 +145,7 @@ def upload_document():
     file.seek(0)
     if size > _MAX_UPLOAD_SIZE:
         abort(413, description=t("kb.upload_error", error="File exceeds 10 MB limit"))
+    _validate_upload_contents(file, file.filename)
 
     # Save to temp file then process
     safe_name = _safe_filename(file.filename)
@@ -186,6 +213,7 @@ def upload_document_async():
     file.seek(0)
     if size > _MAX_UPLOAD_SIZE:
         abort(413, description=t("kb.upload_error", error="File exceeds 10 MB limit"))
+    _validate_upload_contents(file, file.filename)
 
     safe_name = _safe_filename(file.filename)
     suffix = Path(safe_name).suffix

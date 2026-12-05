@@ -8,8 +8,11 @@ from __future__ import annotations
 import io
 import json
 from unittest.mock import MagicMock, patch
+from zipfile import ZipFile
 
 import pytest
+from docx import Document
+from reportlab.pdfgen.canvas import Canvas
 
 from db.database import Database
 
@@ -58,6 +61,63 @@ def _insert_kb_entry(db, text="Built APIs", category="experience",
         tags=tags or json.dumps(["test"]),
         source_doc_id=None,
     )
+
+
+@pytest.mark.parametrize("route", ["/api/kb/upload", "/api/kb/upload/async"])
+@pytest.mark.parametrize("filename", ["wrong.pdf", "wrong.docx"])
+def test_mislabeled_upload_rejected_before_processing(kb_client, route, filename):
+    client, _, _ = kb_client
+    with patch("routes.knowledge_base.load_config") as config:
+        response = client.post(route, data={"file": (io.BytesIO(b"synthetic text"), filename)})
+
+    assert response.status_code == 400
+    config.assert_not_called()
+
+
+def test_docx_upload_checks_structure_and_expansion_budget(kb_client, monkeypatch):
+    client, _, _ = kb_client
+    incomplete = io.BytesIO()
+    with ZipFile(incomplete, "w") as archive:
+        archive.writestr("unrelated.txt", "small synthetic fixture")
+    incomplete.seek(0)
+    response = client.post("/api/kb/upload", data={"file": (incomplete, "incomplete.docx")})
+    assert response.status_code == 400
+
+    document = Document()
+    document.add_paragraph("Synthetic profile")
+    content = io.BytesIO()
+    document.save(content)
+    content.seek(0)
+    monkeypatch.setattr("routes.knowledge_base._MAX_DOCX_EXPANDED_SIZE", 1)
+    with patch("routes.knowledge_base.load_config") as config:
+        response = client.post("/api/kb/upload/async", data={"file": (content, "resume.docx")})
+    assert response.status_code == 413
+    config.assert_not_called()
+
+
+@pytest.mark.parametrize("filename", ["resume.pdf", "resume.docx"])
+def test_valid_binary_upload_reaches_processing_from_start(kb_client, filename):
+    client, _, _ = kb_client
+    content = io.BytesIO()
+    if filename.endswith(".pdf"):
+        document = Canvas(content)
+        document.drawString(72, 720, "Synthetic profile")
+        document.save()
+    else:
+        document = Document()
+        document.add_paragraph("Synthetic profile")
+        document.save(content)
+    original = content.getvalue()
+    content.seek(0)
+
+    with patch(
+        "core.knowledge_base.KnowledgeBase.process_upload",
+        side_effect=lambda path, **_: int(path.read_bytes() == original),
+    ):
+        response = client.post("/api/kb/upload", data={"file": (content, filename)})
+
+    assert response.status_code == 201
+    assert response.get_json()["entries_created"] == 1
 
 
 # ---------------------------------------------------------------------------
