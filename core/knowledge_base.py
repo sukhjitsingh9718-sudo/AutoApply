@@ -154,19 +154,28 @@ class KnowledgeBase:
         for entry in entries:
             if not isinstance(entry, dict):
                 continue
-            category = entry.get("category", "").strip().lower()
-            text = entry.get("text", "").strip()
-            if category not in VALID_CATEGORIES or not text:
+            category = entry.get("category")
+            entry_text = entry.get("text")
+            if not isinstance(category, str) or not isinstance(entry_text, str):
+                continue
+            category = category.strip().lower()
+            entry_text = entry_text.strip()
+            if category not in VALID_CATEGORIES or not entry_text:
+                continue
+            metadata = {
+                name: entry.get(name)
+                for name in ("job_title", "company", "start_date", "end_date", "location")
+            }
+            job_types = entry.get("job_types", ["general"])
+            if any(value is not None and not isinstance(value, str) for value in metadata.values()):
+                continue
+            if not isinstance(job_types, list) or any(not isinstance(item, str) for item in job_types):
                 continue
             valid.append({
                 "category": category,
-                "text": text,
-                "job_title": entry.get("job_title"),
-                "company": entry.get("company"),
-                "start_date": entry.get("start_date"),
-                "end_date": entry.get("end_date"),
-                "location": entry.get("location"),
-                "job_types": json.dumps(entry.get("job_types", ["general"])),
+                "text": entry_text,
+                **metadata,
+                "job_types": json.dumps(job_types),
             })
 
         return valid

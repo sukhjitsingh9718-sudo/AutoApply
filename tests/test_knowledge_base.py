@@ -227,6 +227,22 @@ class TestKBLLMExtraction:
         assert inserted == 0
 
     @patch("core.ai_engine.invoke_llm")
+    def test_extraction_discards_ill_typed_rows_without_losing_valid_siblings(self, mock_llm, kb):
+        mock_llm.return_value = json.dumps([
+            {"category": 4, "text": "Synthetic input"},
+            {"category": "skill", "text": {"value": "synthetic text"}},
+            {"category": "experience", "text": "Built APIs", "job_title": 42},
+            {"category": "skill", "text": "Built tests", "job_types": ["qa", 1]},
+            {"category": "skill", "text": "Python", "job_types": ["backend"]},
+        ])
+
+        entries = kb._extract_via_llm("Synthetic profile text", None)
+
+        assert [(entry["category"], entry["text"]) for entry in entries] == [("skill", "Python")]
+        assert json.loads(entries[0]["job_types"]) == ["backend"]
+        mock_llm.assert_called_once()
+
+    @patch("core.ai_engine.invoke_llm")
     def test_extract_filters_invalid_categories(self, mock_llm, kb, tmp_path):
         """Invalid categories in LLM response are filtered out."""
         mock_llm.return_value = json.dumps([
