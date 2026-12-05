@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -161,7 +162,14 @@ def run_bot(
                         )
 
                         resume_path, cl_path, cover_letter_text, version_meta = _generate_docs(
-                            scored, config, profile_dir, db=db
+                            scored, config, profile_dir, db=db,
+                            on_import_warning=lambda message: emit(
+                                "WARNING",
+                                job_title=raw_job.title,
+                                company=raw_job.company,
+                                platform=raw_job.platform,
+                                message=message,
+                            ),
                         )
 
                         # Review gate — pause for user approval in review/watch modes
@@ -372,7 +380,10 @@ def _wait_for_review(state: "BotState") -> tuple[str, str | None]:
     return state.wait_for_review()
 
 
-def _generate_docs(scored: ScoredJob, config, profile_dir: Path, db=None):
+def _generate_docs(
+    scored: ScoredJob, config, profile_dir: Path, db=None, *,
+    on_import_warning: Callable[[str], None] | None = None,
+):
     """Generate resume and cover letter, KB-first with LLM fallback.
 
     Pipeline (TASK-030 M4):
@@ -448,9 +459,6 @@ def _generate_docs(scored: ScoredJob, config, profile_dir: Path, db=None):
             version_meta["reuse_source"] = "llm_generated"
             version_meta["source_entry_ids"] = []
 
-        # --- Phase 3: Ingest LLM output into KB for future reuse ---
-        _ingest_llm_output(resume_path, config, db)
-
     except Exception as e:
         logger.warning("Document generation failed, using fallback: %s", e)
         # Fallback to static templates
@@ -460,6 +468,11 @@ def _generate_docs(scored: ScoredJob, config, profile_dir: Path, db=None):
                 resume_path = fallback
         if not skip_cover_letter:
             cover_letter_text = config.bot.cover_letter_template or ""
+    else:
+        # Knowledge-base reuse is independent of the generated documents.
+        import_warning = _ingest_llm_output(resume_path, config, db)
+        if import_warning and on_import_warning is not None:
+            on_import_warning(import_warning)
 
     return resume_path, cl_path, cover_letter_text, version_meta
 
@@ -516,10 +529,10 @@ def _try_kb_assembly(scored: ScoredJob, config, profile_dir: Path) -> dict | Non
         return None
 
 
-def _ingest_llm_output(resume_path, config, db) -> None:
-    """Ingest LLM-generated resume into KB for future reuse."""
+def _ingest_llm_output(resume_path, config, db) -> str | None:
+    """Ingest a generated resume and return a sanitized warning on failure."""
     if not config.resume_reuse.enabled:
-        return
+        return None
 
     try:
         from core.knowledge_base import KnowledgeBase
@@ -537,8 +550,15 @@ def _ingest_llm_output(resume_path, config, db) -> None:
             if md_path.exists():
                 resume_md = md_path.read_text(encoding="utf-8")
                 ingest_llm_resume(resume_md, kb)
-    except Exception as e:
-        logger.debug("LLM resume ingestion skipped: %s", e)
+    except Exception:
+        warning = (
+            "AutoApply could not finish adding this resume to your knowledge base. "
+            "The generated resume is still available."
+        )
+        logger.warning(warning)
+        return warning
+
+    return None
 
 
 def _apply_to_job(scored, resume_path, cover_letter_text, config, page, db=None):

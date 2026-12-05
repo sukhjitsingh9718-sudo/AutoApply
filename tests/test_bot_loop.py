@@ -7,8 +7,11 @@ Requirement traceability:
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from bot.apply.base import ApplyResult
 from bot.state import BotState
@@ -419,6 +422,60 @@ class TestRunBotMainLoop:
         mock_searcher_instance.search.side_effect = _search
         mock_searcher_cls.return_value = mock_searcher_instance
         return state, mock_searcher_cls
+
+    @pytest.mark.parametrize("reuse, import_failed", [(True, True), (True, False), (False, False)])
+    def test_resume_import_feedback_preserves_documents(
+        self, tmp_path, monkeypatch, caplog, reuse, import_failed,
+    ):
+        from bot import bot
+
+        raw = FakeRawJob()
+        state, searcher = self._make_bot_state_with_searcher([raw])
+        config = _make_config(enabled_platforms=["linkedin"])
+        config.resume_reuse.enabled = reuse
+        resume = tmp_path / "resume.pdf"
+        resume.write_bytes(b"synthetic resume")
+        resume.with_suffix(".md").write_text("Synthetic resume markdown", encoding="utf-8")
+        generate = MagicMock(return_value=(resume, None, {}))
+        ingest = MagicMock(return_value=0)
+        if import_failed:
+            ingest.side_effect = RuntimeError("Synthetic private failure details")
+        apply = MagicMock(return_value=ApplyResult(success=True))
+        events, db = MagicMock(), MagicMock()
+        caplog.set_level(logging.DEBUG)
+
+        monkeypatch.setattr(bot, "BrowserManager", MagicMock())
+        monkeypatch.setattr(bot, "SEARCHERS", {"linkedin": searcher})
+        monkeypatch.setattr(bot, "score_job", lambda *_: _make_scored(raw))
+        monkeypatch.setattr(bot, "_save_job_description", lambda *_: None)
+        monkeypatch.setattr(bot, "_try_kb_assembly", lambda *_: None)
+        monkeypatch.setattr(bot, "_apply_to_job", apply)
+        monkeypatch.setattr(bot, "_save_application", MagicMock())
+        monkeypatch.setattr("core.ai_engine.generate_documents", generate)
+        monkeypatch.setattr("core.resume_assembler.ingest_llm_resume", ingest)
+
+        bot.run_bot(state, config, db, emit_func=events)
+
+        assert apply.call_args.args[1] == resume
+        assert resume.read_bytes() == b"synthetic resume"
+        assert ingest.call_count == int(reuse)
+        warnings = [event.args[1] for event in events.call_args_list if event.args[1]["type"] == "WARNING"]
+        if not import_failed:
+            assert warnings == []
+            return
+
+        assert len(warnings) == 1
+        message = warnings[0]["message"]
+        assert "knowledge base" in message
+        assert "generated resume is still available" in message
+        assert "Synthetic private failure details" not in f"{message} {caplog.text}"
+        db.save_feed_event.assert_any_call(
+            event_type="WARNING",
+            job_title=raw.title,
+            company=raw.company,
+            platform=raw.platform,
+            message=message,
+        )
 
     @patch("bot.bot.time.sleep")
     @patch("bot.bot._save_job_description", return_value=None)
