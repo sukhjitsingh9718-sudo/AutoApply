@@ -16,10 +16,10 @@ import threading
 import time
 
 from flask import Flask, jsonify, request
-from flask_socketio import SocketIO
 
 import app_state
 from config.settings import get_data_dir
+from core.dashboard_socketio import DashboardSocketIO
 from core.i18n import t
 from db.database import Database
 
@@ -257,13 +257,14 @@ def _add_security_headers(response):
 # Application factory
 # ---------------------------------------------------------------------------
 
-def create_app() -> tuple[Flask, SocketIO]:
+def create_app() -> tuple[Flask, DashboardSocketIO]:
     """Application factory — creates Flask app, SocketIO, registers all blueprints."""
     flask_app = Flask(__name__)
     flask_app.config["SECRET_KEY"] = _get_or_create_secret_key()
 
-    sio = SocketIO(
+    sio = DashboardSocketIO(
         flask_app,
+        current_token=lambda: app_state.api_token,
         async_mode="gevent",
     )
 
