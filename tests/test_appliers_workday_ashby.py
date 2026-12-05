@@ -693,11 +693,12 @@ class TestWorkdayCoverageGaps:
         # No assertion needed — just confirming no error and the branch is covered
 
     @patch("bot.apply.base.time.sleep")
-    def test_fill_my_experience_upload_exception(self, _sleep):
+    def test_fill_my_experience_upload_exception(self, _sleep, tmp_path):
         """Lines 266-267: resume upload failure handled gracefully."""
         page = _make_page()
         file_input = MagicMock()
         file_input.set_input_files.side_effect = Exception("Permission denied")
+        resume_path = tmp_path / "resume.pdf"
 
         def qs(selector):
             if "file" in selector:
@@ -706,9 +707,9 @@ class TestWorkdayCoverageGaps:
 
         page.query_selector.side_effect = qs
         applier = WorkdayApplier(page)
-        applier._fill_my_experience(_make_profile(), Path("/tmp/resume.pdf"))
+        applier._fill_my_experience(_make_profile(), resume_path)
         assert file_input.set_input_files.call_count == 3
-        file_input.set_input_files.assert_any_call("/tmp/resume.pdf")
+        file_input.set_input_files.assert_any_call(str(resume_path))
 
     @patch("bot.apply.base.time.sleep")
     def test_screening_questions_label_text_exception(self, _sleep):

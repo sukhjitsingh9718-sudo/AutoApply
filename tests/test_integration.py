@@ -381,6 +381,7 @@ class TestAnalyticsIntegration:
 # ===================================================================
 
 
+@pytest.mark.usefixtures("synthetic_bot_worker")
 class TestBotStateIntegration:
     """FR-006: Bot control API maintains consistent state across transitions."""
 
