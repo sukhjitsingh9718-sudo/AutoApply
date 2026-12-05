@@ -9,7 +9,7 @@ Requirement traceability:
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -112,25 +112,27 @@ class TestIsWithinSchedule:
         now = datetime(2026, 3, 9, 17, 0)  # Monday 17:00 exactly
         assert is_within_schedule(sched, now=now) is False
 
-    def test_overnight_window(self):
-        """FR-060: Overnight window (start > end) works correctly."""
+    @pytest.mark.parametrize(
+        ("start_day", "now", "expected"),
+        [
+            ("mon", datetime(2026, 3, 9, 3, 0), False),
+            ("mon", datetime(2026, 3, 9, 12, 0), False),
+            ("mon", datetime(2026, 3, 9, 21, 59), False),
+            ("mon", datetime(2026, 3, 9, 22, 0), True),
+            ("mon", datetime(2026, 3, 10, 3, 0), True),
+            ("mon", datetime(2026, 3, 10, 6, 0), False),
+            ("sun", datetime(2026, 3, 9, 3, 0), True),
+        ],
+    )
+    def test_overnight_window(self, start_day, now, expected):
+        """AC-061-3: An overnight window belongs to the day it starts."""
         sched = ScheduleConfig(
             enabled=True,
-            days_of_week=["mon"],
+            days_of_week=[start_day],
             start_time="22:00",
             end_time="06:00",
         )
-        # Monday 23:30
-        now = datetime(2026, 3, 9, 23, 30)
-        assert is_within_schedule(sched, now=now) is True
-
-        # Monday 3:00 AM (still in overnight window)
-        now2 = datetime(2026, 3, 9, 3, 0)
-        assert is_within_schedule(sched, now=now2) is True
-
-        # Monday 12:00 (outside overnight window)
-        now3 = datetime(2026, 3, 9, 12, 0)
-        assert is_within_schedule(sched, now=now3) is False
+        assert is_within_schedule(sched, now=now) is expected
 
     def test_invalid_time_format_returns_false(self):
         """FR-060: Invalid time format returns False gracefully."""
@@ -162,6 +164,89 @@ class TestIsWithinSchedule:
 
 class TestBotSchedulerStartStop:
     """FR-061/062: Scheduler auto-starts and stops bot."""
+
+    @pytest.mark.parametrize(
+        "schedule, first_start",
+        [
+            (
+                ScheduleConfig(enabled=True, days_of_week=["sun"], start_time="01:15", end_time="01:45"),
+                datetime(2026, 11, 1, 1, 15),
+            ),
+            (
+                ScheduleConfig(enabled=True, days_of_week=["sat"], start_time="22:00", end_time="01:45"),
+                datetime(2026, 10, 31, 22, 0),
+            ),
+        ],
+    )
+    def test_fall_back_does_not_restart_completed_window(self, schedule, first_start):
+        running = False
+
+        def start_bot():
+            nonlocal running
+            running = True
+            return "started"
+
+        def stop_bot():
+            nonlocal running
+            running = False
+
+        start = MagicMock(side_effect=start_bot)
+        stop = MagicMock(side_effect=stop_bot)
+        scheduler = BotScheduler(lambda: schedule, start, stop, lambda: running)
+
+        with patch("core.scheduler.datetime") as clock:
+            clock.now.side_effect = [
+                first_start,
+                datetime(2026, 11, 1, 1, 45),
+                datetime(2026, 11, 1, 1, 15, fold=1),
+                datetime(2026, 11, 1, 1, 46, fold=1),
+                first_start + timedelta(days=7),
+            ]
+            for _ in range(4):
+                scheduler._tick()
+            start.assert_called_once()
+            stop.assert_called_once()
+            scheduler._tick()
+            assert start.call_count == 2
+
+    def test_second_fold_can_start_when_first_start_failed(self):
+        schedule = ScheduleConfig(enabled=True, days_of_week=["sun"], start_time="01:15", end_time="01:45")
+        start = MagicMock(side_effect=["no_config", "started"])
+        scheduler = BotScheduler(lambda: schedule, start, MagicMock(), lambda: False)
+        with patch("core.scheduler.datetime") as clock:
+            clock.now.side_effect = [datetime(2026, 11, 1, 1, 15), datetime(2026, 11, 1, 1, 15, fold=1)]
+            scheduler._tick()
+            assert scheduler.auto_started is False
+            scheduler._tick()
+        assert start.call_count == 2
+        assert scheduler.auto_started is True
+
+    def test_overnight_run_stays_open_until_next_day_end(self):
+        schedule = ScheduleConfig(
+            enabled=True, days_of_week=["mon"], start_time="22:00", end_time="06:00",
+        )
+        start_bot = MagicMock()
+        stop_bot = MagicMock()
+        scheduler = BotScheduler(
+            get_schedule=lambda: schedule,
+            start_bot=start_bot,
+            stop_bot=stop_bot,
+            is_bot_running=MagicMock(side_effect=[False, True, True]),
+        )
+
+        with patch("core.scheduler.datetime") as clock:
+            clock.now.side_effect = [
+                datetime(2026, 3, 9, 22, 0),
+                datetime(2026, 3, 10, 3, 0),
+                datetime(2026, 3, 10, 6, 0),
+            ]
+            scheduler._tick()
+            scheduler._tick()
+            start_bot.assert_called_once()
+            stop_bot.assert_not_called()
+
+            scheduler._tick()
+            stop_bot.assert_called_once()
 
     def test_scheduler_starts_bot_when_within_window(self):
         """FR-061: Scheduler calls start_bot when in schedule window."""

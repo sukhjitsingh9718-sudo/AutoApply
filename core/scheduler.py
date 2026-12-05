@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
@@ -26,6 +26,8 @@ DAY_MAP = {
 
 def is_within_schedule(schedule: "ScheduleConfig", now: datetime | None = None) -> bool:
     """Check if the current time falls within the schedule window.
+
+    Overnight windows belong to the weekday on which they start.
 
     Args:
         schedule: Schedule configuration with days, start_time, end_time.
@@ -43,9 +45,6 @@ def is_within_schedule(schedule: "ScheduleConfig", now: datetime | None = None) 
     # Check day of week
     current_day = now.weekday()  # 0=Monday, 6=Sunday
     allowed_days = {DAY_MAP[d.lower()] for d in schedule.days_of_week if d.lower() in DAY_MAP}
-    if current_day not in allowed_days:
-        return False
-
     # Check time window
     try:
         start_h, start_m = map(int, schedule.start_time.split(":"))
@@ -60,10 +59,12 @@ def is_within_schedule(schedule: "ScheduleConfig", now: datetime | None = None) 
 
     # Handle same-day window (e.g., 09:00 - 17:00)
     if start_minutes <= end_minutes:
-        return start_minutes <= current_minutes < end_minutes
+        return current_day in allowed_days and start_minutes <= current_minutes < end_minutes
 
     # Handle overnight window (e.g., 22:00 - 06:00)
-    return current_minutes >= start_minutes or current_minutes < end_minutes
+    if current_minutes < end_minutes:
+        return (current_day - 1) % 7 in allowed_days
+    return current_day in allowed_days and current_minutes >= start_minutes
 
 
 class BotScheduler:
@@ -93,6 +94,7 @@ class BotScheduler:
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._auto_started = False  # Track if WE started the bot
+        self._last_auto_window: tuple[date, str, str] | None = None
 
     def start(self) -> None:
         """Start the scheduler background thread."""
@@ -144,11 +146,23 @@ class BotScheduler:
                 self._auto_started = False
             return
 
-        within = is_within_schedule(schedule)
+        now = datetime.now()
+        within = is_within_schedule(schedule, now)
 
         if within and not self._is_bot_running():
+            start_hour, start_minute = map(int, schedule.start_time.split(":"))
+            window_date = now.date()
+            if (now.hour, now.minute) < (start_hour, start_minute):
+                window_date -= timedelta(days=1)
+            window = (window_date, schedule.start_time, schedule.end_time)
+            # The repeated hour can re-enter a window this scheduler already started.
+            if now.fold == 1 and window == self._last_auto_window:
+                return
             logger.info("Schedule window active — starting bot")
-            self._start_bot()
+            result = self._start_bot()
+            if result == "already_running" or result == "no_config":
+                return
+            self._last_auto_window = window
             self._auto_started = True
         elif not within and self._auto_started and self._is_bot_running():
             logger.info("Schedule window ended — stopping bot")
