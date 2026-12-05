@@ -32,6 +32,16 @@ npm start
 
 A native app window opens with the dashboard.
 
+### Python dependency sources
+
+`pyproject.toml` defines the direct Python dependencies for source installs.
+From the repository root, `python -m pip install -r requirements.txt` installs
+the same project. Add development tools with `python -m pip install -e '.[dev]'`.
+
+Source installs resolve transitive dependencies for the selected Python and
+operating system. The Windows MSI build uses its own platform-specific lock
+and verifies package hashes before building the bundle.
+
 ## First Launch: Setup Wizard
 
 On first launch, a wizard walks you through 7 steps:
