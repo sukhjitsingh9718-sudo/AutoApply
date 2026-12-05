@@ -689,16 +689,16 @@ class TestCORSLockdown:
     """NFR-ME5: CORS not set to wildcard."""
 
     def test_cors_not_wildcard(self):
-        """AC-ME5.1: cors_allowed_origins is not '*'."""
-        import inspect
+        """AC-ME5.1: Socket.IO refuses a foreign origin."""
+        from app import app
 
-        import app as app_module
+        response = app.test_client().get(
+            "/socket.io/?EIO=4&transport=polling",
+            headers={"Origin": "https://foreign.test"},
+        )
 
-        source = inspect.getsource(app_module)
-        # The old pattern should NOT exist
-        assert 'cors_allowed_origins="*"' not in source
-        # The new restricted pattern should exist
-        assert "localhost" in source
+        assert response.status_code == 400
+        assert "Access-Control-Allow-Origin" not in response.headers
 
 
 # ═══════════════════════════════════════════════════════════════════════════

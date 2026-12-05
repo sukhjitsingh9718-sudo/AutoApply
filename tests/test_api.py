@@ -124,6 +124,7 @@ def app_client(tmp_path, monkeypatch):
 # ===================================================================
 
 
+@pytest.mark.usefixtures("synthetic_bot_worker")
 class TestBotControl:
     """FR-006: Bot start / pause / stop / status."""
 
