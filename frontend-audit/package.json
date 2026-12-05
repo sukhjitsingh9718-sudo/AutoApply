@@ -1,0 +1,9 @@
+{
+  "name": "autoapply-frontend-audit",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "chart.js": "4.4.1",
+    "socket.io-client": "4.8.4"
+  }
+}
