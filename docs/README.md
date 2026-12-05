@@ -31,4 +31,5 @@ Follow these in order:
 | [Configuration](guides/configuration.md) | Every setting explained — profile, search, bot, schedule, blacklist |
 | [Troubleshooting](guides/troubleshooting.md) | Common problems and how to fix them |
 | [API Reference](api/endpoints.md) | REST API endpoints for developers and integrations |
+| [Requirements reference index](requirements-reference.md) | Original requirements, the delivery matrix, and source and test references |
 | [Changelog](../CHANGELOG.md) | What changed in each version |
