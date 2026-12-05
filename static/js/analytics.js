@@ -37,24 +37,25 @@ function loadChartLibrary() {
 export async function loadAnalytics(days) {
   if (days !== undefined) activePeriod = days;
   const version = ++requestVersion;
+  const charts = loadChartLibrary().catch(error => console.warn(error));
   try {
-    const [res] = await Promise.all([
-      fetch(`/api/analytics/enhanced?days=${activePeriod}`),
-      loadChartLibrary().catch(error => console.warn(error)),
-    ]);
+    const res = await fetch(`/api/analytics/enhanced?days=${activePeriod}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (version !== requestVersion) return;
 
     renderSummaryCards(data.summary);
     renderPeriodSelector(activePeriod);
-    if (globalThis.Chart) renderDailyChart(data.daily);
-    if (globalThis.Chart) renderFunnelChart(data.funnel);
     renderPlatformTable(data.platforms);
-    if (globalThis.Chart) renderScoreChart(data.score_distribution);
     renderWeeklySummary(data.weekly);
     renderTopCompanies(data.top_companies);
     renderResponseTimes(data.response_times);
+
+    await charts;
+    if (version !== requestVersion || !globalThis.Chart) return;
+    renderDailyChart(data.daily);
+    renderFunnelChart(data.funnel);
+    renderScoreChart(data.score_distribution);
   } catch (e) {
     console.warn('Could not load analytics:', e);
   }
