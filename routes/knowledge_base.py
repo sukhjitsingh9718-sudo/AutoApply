@@ -16,10 +16,16 @@ import uuid
 from pathlib import Path
 
 from flask import Blueprint, abort, jsonify, request
+from werkzeug.datastructures import FileStorage
 
 import app_state
 from config.settings import load_config
 from core.i18n import t
+from core.upload_validation import (
+    DocumentExpansionLimitError,
+    InvalidDocumentError,
+    validate_binary_document,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +50,16 @@ def _allowed_file(filename: str) -> bool:
 def _safe_filename(filename: str) -> str:
     """Sanitize filename — allow only alphanumeric, dash, underscore, dot."""
     return re.sub(r"[^a-zA-Z0-9._-]", "_", filename)[:100]
+
+
+def _validate_upload_contents(file: FileStorage, filename: str) -> None:
+    suffix = "." + filename.rsplit(".", 1)[1].lower()
+    try:
+        validate_binary_document(file.stream, suffix)
+    except InvalidDocumentError as exc:
+        abort(400, description=t("kb.upload_error", error=str(exc)))
+    except DocumentExpansionLimitError as exc:
+        abort(413, description=t("kb.upload_error", error=str(exc)))
 
 
 # ---------------------------------------------------------------------------
@@ -119,6 +135,7 @@ def upload_document():
     file.seek(0)
     if size > _MAX_UPLOAD_SIZE:
         abort(413, description=t("kb.upload_error", error="File exceeds 10 MB limit"))
+    _validate_upload_contents(file, file.filename)
 
     # Save to temp file then process
     safe_name = _safe_filename(file.filename)
@@ -186,6 +203,7 @@ def upload_document_async():
     file.seek(0)
     if size > _MAX_UPLOAD_SIZE:
         abort(413, description=t("kb.upload_error", error="File exceeds 10 MB limit"))
+    _validate_upload_contents(file, file.filename)
 
     safe_name = _safe_filename(file.filename)
     suffix = Path(safe_name).suffix

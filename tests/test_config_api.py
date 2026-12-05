@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from docx import Document
 
 from config.settings import BotConfig, LatexConfig
 from db.database import Database
@@ -127,7 +128,11 @@ class TestDefaultResumeAPI:
         """POST a DOCX file: 200, success."""
         client, tmp_path = app_client
 
-        docx_content = b"PK\x03\x04 fake docx content"
+        document = Document()
+        document.add_paragraph("Synthetic candidate")
+        content = io.BytesIO()
+        document.save(content)
+        docx_content = content.getvalue()
         data = {
             "file": (io.BytesIO(docx_content), "resume.docx"),
         }
@@ -143,7 +148,40 @@ class TestDefaultResumeAPI:
         assert body["filename"] == "resume.docx"
 
         dest = tmp_path / "default_resume.docx"
-        assert dest.exists()
+        assert dest.read_bytes() == docx_content
+
+    @pytest.mark.parametrize("suffix", [".pdf", ".docx"])
+    def test_mislabeled_upload_preserves_previous_default_resume(self, app_client, suffix):
+        client, tmp_path = app_client
+        stored = tmp_path / f"default_resume{suffix}"
+        stored.write_bytes(b"existing synthetic fallback bytes")
+        config = tmp_path / "config.json"
+        existing_config = config.read_bytes()
+
+        response = client.post(
+            "/api/config/default-resume",
+            data={"file": (io.BytesIO(b"ordinary synthetic text"), f"wrong{suffix}")},
+        )
+
+        assert response.status_code == 400
+        assert stored.read_bytes() == b"existing synthetic fallback bytes"
+        assert config.read_bytes() == existing_config
+
+    def test_default_resume_rejects_docx_over_expansion_policy(self, app_client, monkeypatch):
+        client, tmp_path = app_client
+        document = Document()
+        document.add_paragraph("Synthetic candidate")
+        content = io.BytesIO()
+        document.save(content)
+        content.seek(0)
+        monkeypatch.setattr("core.upload_validation._MAX_DOCX_EXPANDED_SIZE", 1)
+
+        response = client.post(
+            "/api/config/default-resume", data={"file": (content, "resume.docx")},
+        )
+
+        assert response.status_code == 413
+        assert not (tmp_path / "default_resume.docx").exists()
 
     def test_upload_rejects_unsupported_type(self, app_client):
         """POST a .txt file: 400, unsupported format."""
