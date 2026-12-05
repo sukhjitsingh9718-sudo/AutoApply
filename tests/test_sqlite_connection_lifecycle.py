@@ -1,4 +1,7 @@
 import sqlite3
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -24,3 +27,52 @@ def test_transaction_context_rolls_back_and_releases_connection(tmp_path):
         connection.execute("SELECT 1")
     with db._connect() as check:
         assert check.execute("SELECT COUNT(*) FROM transaction_fixture").fetchone()[0] == 0
+
+
+def test_concurrent_reads_see_only_committed_writes(tmp_path):
+    db = Database(tmp_path / "concurrent.db")
+    with db._connect() as setup:
+        setup.execute("CREATE TABLE event_fixture (value TEXT)")
+
+    def read_visible_events():
+        with db._connect() as reader:
+            rows = reader.execute("SELECT value FROM event_fixture").fetchall()
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            reader.execute("SELECT 1")
+        return [row[0] for row in rows]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        with db._connect() as writer:
+            writer.execute("INSERT INTO event_fixture VALUES ('synthetic')")
+            pending = [pool.submit(read_visible_events) for _ in range(2)]
+            assert [future.result(timeout=10) for future in pending] == [[], []]
+        assert pool.submit(read_visible_events).result(timeout=10) == ["synthetic"]
+
+
+def test_interrupted_writer_leaves_previous_transaction_intact(tmp_path):
+    db = Database(tmp_path / "interrupted.db")
+    with db._connect() as setup:
+        setup.execute("CREATE TABLE event_fixture (value TEXT)")
+        setup.execute("INSERT INTO event_fixture VALUES ('committed')")
+
+    result = subprocess.run(
+        [sys.executable, "-c", """
+import os
+import sys
+from pathlib import Path
+from db.database import Database
+
+db = Database(Path(sys.argv[1]))
+with db._connect() as writer:
+    writer.execute("INSERT INTO event_fixture VALUES ('uncommitted')")
+    os._exit(23)
+""", str(db.db_path)],
+        capture_output=True,
+        timeout=15,
+        check=False,
+    )
+    assert result.returncode == 23, result.stderr.decode(errors="replace")
+    with db._connect() as reopened:
+        assert reopened.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        rows = reopened.execute("SELECT value FROM event_fixture").fetchall()
+        assert [row[0] for row in rows] == ["committed"]
