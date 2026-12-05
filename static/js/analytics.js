@@ -7,25 +7,55 @@ import { escHtml } from './helpers.js';
 
 let chartInstances = {};
 let activePeriod = 30;
+let chartLoad;
+let requestVersion = 0;
+
+function loadChartLibrary() {
+  if (globalThis.Chart) return Promise.resolve();
+  if (!chartLoad) {
+    chartLoad = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+      script.integrity = 'sha256-gf+v4Tw34bJXk7Ag1Eb02XOblJ2tt/n3nXCaDK14HC8=';
+      script.crossOrigin = 'anonymous';
+      script.onload = resolve;
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('Chart.js failed to load'));
+      };
+      document.head.append(script);
+    }).catch(error => {
+      chartLoad = undefined;
+      throw error;
+    });
+  }
+  return chartLoad;
+}
 
 /* ── Main entry point ─────────────────────────────────────────── */
 
 export async function loadAnalytics(days) {
   if (days !== undefined) activePeriod = days;
+  const version = ++requestVersion;
+  const charts = loadChartLibrary().catch(error => console.warn(error));
   try {
     const res = await fetch(`/api/analytics/enhanced?days=${activePeriod}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (version !== requestVersion) return;
 
     renderSummaryCards(data.summary);
     renderPeriodSelector(activePeriod);
-    renderDailyChart(data.daily);
-    renderFunnelChart(data.funnel);
     renderPlatformTable(data.platforms);
-    renderScoreChart(data.score_distribution);
     renderWeeklySummary(data.weekly);
     renderTopCompanies(data.top_companies);
     renderResponseTimes(data.response_times);
+
+    await charts;
+    if (version !== requestVersion || !globalThis.Chart) return;
+    renderDailyChart(data.daily);
+    renderFunnelChart(data.funnel);
+    renderScoreChart(data.score_distribution);
   } catch (e) {
     console.warn('Could not load analytics:', e);
   }

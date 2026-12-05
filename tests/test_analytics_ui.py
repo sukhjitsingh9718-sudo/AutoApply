@@ -124,8 +124,8 @@ class TestFR100PeriodSelector:
         assert 'id="summary-this-week"' in html
 
     def test_chart_js_loaded(self, html):
-        """Chart.js library script tag is present."""
-        assert "Chart.js" in html or "chart.umd" in html
+        """Chart.js is deferred until analytics opens."""
+        assert "chart.umd" not in html
 
     def test_period_buttons_have_i18n(self, html):
         """Period buttons use data-i18n for translations."""
@@ -211,6 +211,7 @@ class TestNFR01706ChartPerformance:
         """Active period state tracked to avoid unnecessary re-renders."""
         assert "activePeriod" in analytics_js
 
-    def test_chart_js_4x_used(self, html):
-        """Chart.js 4.x is loaded (UMD bundle for performance)."""
-        assert "chart.umd" in html
+    def test_chart_js_4x_used(self, analytics_js):
+        """Analytics preserves the pinned Chart.js URL and integrity."""
+        assert "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" in analytics_js
+        assert "sha256-gf+v4Tw34bJXk7Ag1Eb02XOblJ2tt/n3nXCaDK14HC8=" in analytics_js
