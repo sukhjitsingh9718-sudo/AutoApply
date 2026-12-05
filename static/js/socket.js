@@ -11,7 +11,7 @@ import { updateAIIndicators } from './ai-status.js';
 export function initSocket() {
   let socket;
   try {
-    socket = io();
+    socket = io({ auth: { token: window.__apiToken || '' } });
     socket.on('connect', () => console.log('[socket] connected'));
     socket.on('bot_status', handleBotStatus);
     socket.on('feed_event', handleFeedEvent);
