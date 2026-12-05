@@ -1,0 +1,57 @@
+name: AA-045 native Linux lock probe
+
+on:
+  push:
+    branches: [build/AA-045-native-linux-lock-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  linux-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Install hashed resolver and build backend
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/bootstrap.txt" <<'EOF'
+          pip==26.3 --hash=sha256:f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13
+          setuptools==84.2.1 --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
+          EOF
+          python -m pip --isolated --disable-pip-version-check install --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps -r "$RUNNER_TEMP/bootstrap.txt"
+          python -m pip --version
+      - name: Resolve and verify native lock
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/lock-work"
+          mkdir "$RUNNER_TEMP/lock-results"
+          python -m pip --isolated --disable-pip-version-check lock --index-url https://pypi.org/simple --no-build-isolation --only-deps --output "$RUNNER_TEMP/lock-work/pylock.toml" .
+          python .github/scripts/verify_native_linux_lock.py "$RUNNER_TEMP/lock-work" "$RUNNER_TEMP/lock-results"
+          release="$RUNNER_TEMP/lock-results/pylock.linux-x86_64-py311.toml"
+          python -m pip --isolated --disable-pip-version-check install --ignore-installed --dry-run --no-build-isolation -r "$release" --report "$RUNNER_TEMP/lock-work/dry-run.json"
+          python .github/scripts/verify_native_linux_lock.py "$RUNNER_TEMP/lock-work" "$RUNNER_TEMP/lock-results" --check-dry-run
+          if python -m pip --isolated --disable-pip-version-check install --ignore-installed --dry-run --no-build-isolation --no-index -r "$RUNNER_TEMP/lock-work/pylock.wrong-platform.toml" > "$RUNNER_TEMP/lock-work/wrong-platform.log" 2>&1; then
+            echo 'Wrong platform was accepted.'
+            exit 1
+          fi
+          grep -F 'Provided environment does not satisfy' "$RUNNER_TEMP/lock-work/wrong-platform.log"
+          if python -m pip --isolated --disable-pip-version-check install --ignore-installed --dry-run --no-build-isolation -r "$RUNNER_TEMP/lock-work/pylock.tampered.toml" > "$RUNNER_TEMP/lock-work/tampered.log" 2>&1; then
+            echo 'Tampered digest was accepted.'
+            exit 1
+          fi
+          grep -F 'DO NOT MATCH THE HASHES' "$RUNNER_TEMP/lock-work/tampered.log"
+          (cd "$RUNNER_TEMP/lock-results" && sha256sum pylock.linux-x86_64-py311.toml > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: native-linux-runtime-lock
+          path: ${{ runner.temp }}/lock-results/
+          if-no-files-found: error
+          retention-days: 3
