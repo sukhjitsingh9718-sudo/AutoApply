@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 if TYPE_CHECKING:
     from config.settings import UserProfile
@@ -22,6 +24,12 @@ logger = logging.getLogger(__name__)
 # Retry configuration
 MAX_RETRIES = 2
 RETRY_DELAYS = [3, 8]  # seconds before each retry
+
+_CONFIRMATION_TEXT = re.compile(
+    r"(?:your )?application (?:(?:has been|was) )?(?:successfully )?(?:submitted|received)"
+    r"|thank you for (?:applying|your application)"
+)
+_ConfirmationSnapshot = tuple[tuple[str, str, int], bool]
 
 
 @dataclass
@@ -116,6 +124,47 @@ class BaseApplier(ABC):
 
         return last_result or ApplyResult(
             success=False, error_message="All retry attempts exhausted",
+        )
+
+    def _confirmation_visible(self) -> bool | None:
+        """Check for an explicit status line, returning None if unreadable."""
+        try:
+            text = self.page.locator("body").inner_text(timeout=self.ELEMENT_TIMEOUT)
+        except Exception:
+            return None
+        if not isinstance(text, str):
+            return None
+        return any(
+            _CONFIRMATION_TEXT.fullmatch(" ".join(line.lower().split()).rstrip(".!"))
+            for line in text.splitlines()
+        )
+
+    def _confirmation_snapshot(self) -> _ConfirmationSnapshot | None:
+        """Read confirmation evidence from a stable, credential-free web URL."""
+        try:
+            url = self.page.url
+            if not isinstance(url, str):
+                return None
+            parsed = urlsplit(url)
+            default_port = {"https": 443, "http": 80}.get(parsed.scheme)
+            if default_port is None or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+                return None
+            port = parsed.port
+            visible = self._confirmation_visible()
+            if visible is not None and self.page.url == url:
+                return (parsed.scheme, parsed.hostname, default_port if port is None else port), visible
+        except Exception:
+            return None
+        return None
+
+    def _confirmed_outcome(self, previous: _ConfirmationSnapshot | None) -> ApplyResult:
+        if previous is not None and not previous[1]:
+            current = self._confirmation_snapshot()
+            if current is not None and current[0] == previous[0] and current[1]:
+                return ApplyResult(success=True)
+        return ApplyResult(
+            success=False, manual_required=True,
+            error_message="Submission outcome unconfirmed. Check the portal before retrying.",
         )
 
     def _human_type(self, locator, text: str) -> None:

@@ -86,6 +86,9 @@ class TestWorkdayApplierSuccess:
     def test_successful_submit_on_thank_you(self, _sleep):
         page = _make_page()
         step = {"n": 0}
+        page.locator.return_value.inner_text.side_effect = lambda **_: (
+            "Application submitted" if step["n"] > 0 else "Application form"
+        )
 
         def qs(selector):
             if "adventureButton" in selector or "applyManually" in selector:
@@ -514,6 +517,11 @@ class TestWorkdayCoverageGaps:
         """Line 100: error_text logged when step > 0."""
         page = _make_page()
         step_counter = {"n": 0}
+        next_btn = MagicMock()
+        next_btn.is_visible.return_value = True
+        page.locator.return_value.inner_text.side_effect = lambda **_: (
+            "Application submitted" if next_btn.click.call_count >= 3 else "Application form"
+        )
 
         def qs(selector):
             if "adventureButton" in selector or "applyManually" in selector:
@@ -529,9 +537,7 @@ class TestWorkdayCoverageGaps:
                     return err
                 return None
             if "bottom-navigation-next-button" in selector and "Submit" not in selector:
-                btn = MagicMock()
-                btn.is_visible.return_value = True
-                return btn
+                return next_btn
             if "thankYouMessage" in selector:
                 if step_counter["n"] > 2:
                     el = MagicMock()
@@ -550,6 +556,11 @@ class TestWorkdayCoverageGaps:
     def test_submit_on_final_review_page(self, _sleep):
         """Lines 112-116: click_submit succeeds on final review page."""
         page = _make_page()
+        submit_btn = MagicMock()
+        submit_btn.is_visible.return_value = True
+        page.locator.return_value.inner_text.side_effect = lambda **_: (
+            "Application submitted" if submit_btn.click.called else "Review application"
+        )
         step = {"n": 0}
 
         def qs(selector):
@@ -567,9 +578,7 @@ class TestWorkdayCoverageGaps:
                 return None
             # Submit button found when Next is not available
             if "Submit" in selector:
-                btn = MagicMock()
-                btn.is_visible.return_value = True
-                return btn
+                return submit_btn
             # Submitted check after submit click
             if "thankYouMessage" in selector or "Thank" in selector:
                 if step["n"] > 1:
@@ -586,8 +595,8 @@ class TestWorkdayCoverageGaps:
         assert result.success is True
 
     @patch("bot.apply.base.time.sleep")
-    def test_final_is_submitted_check(self, _sleep):
-        """Line 122: _is_submitted after loop exhaustion without next/submit."""
+    def test_final_is_submitted_check_without_action_needs_review(self, _sleep):
+        """A late generic marker cannot confirm an application without an action."""
         page = _make_page()
         step = {"n": 0}
 
@@ -615,13 +624,17 @@ class TestWorkdayCoverageGaps:
         page.query_selector_all.return_value = []
         applier = WorkdayApplier(page)
         result = applier.apply(_make_scored_job(), None, "", _make_profile())
-        assert result.success is True
+        assert result.success is False
+        assert result.manual_required is True
+        assert result.attempts == 1
 
     @patch("bot.apply.base.time.sleep")
     def test_apply_button_fallback_text(self, _sleep):
         """Lines 154-155: fallback Apply button by text."""
         page = _make_page()
         call_count = {"n": 0}
+        apply_btn = MagicMock()
+        apply_btn.is_visible.return_value = True
 
         def qs(selector):
             # First 4 specific selectors return None
@@ -631,9 +644,7 @@ class TestWorkdayCoverageGaps:
                 return None
             # Fallback text-based selector
             if 'has-text("Apply")' in selector:
-                btn = MagicMock()
-                btn.is_visible.return_value = True
-                return btn
+                return apply_btn
             # CAPTCHA: no
             if "captcha" in selector or "recaptcha" in selector or "sitekey" in selector:
                 return None
@@ -650,7 +661,9 @@ class TestWorkdayCoverageGaps:
         page.query_selector_all.return_value = []
         applier = WorkdayApplier(page)
         result = applier.apply(_make_scored_job(), None, "", _make_profile())
-        assert result.success is True
+        assert result.success is False
+        assert result.manual_required is True
+        apply_btn.click.assert_called_once()
 
     @patch("bot.apply.base.time.sleep")
     def test_auth_page_fills_password(self, _sleep):
@@ -808,6 +821,7 @@ class TestAshbyApplierSuccess:
     @patch("bot.apply.base.time.sleep")
     def test_successful_application(self, _sleep):
         page = _make_page("https://jobs.ashbyhq.com/acme/app/123")
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         submit_btn = MagicMock()
         success_el = MagicMock()
 
@@ -1118,6 +1132,7 @@ class TestAshbyCoverageGaps:
             return None
 
         page.query_selector.side_effect = qs
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         applier = AshbyApplier(page)
         job = _make_scored_job("https://jobs.ashbyhq.com/acme/app/123", "ashby")
         result = applier.apply(job, None, "", _make_profile())
@@ -1125,8 +1140,8 @@ class TestAshbyCoverageGaps:
         apply_btn.click.assert_called_once()
 
     @patch("bot.apply.base.time.sleep")
-    def test_no_success_no_error_returns_success(self, _sleep):
-        """Line 141: no success indicator and no error — assumes success."""
+    def test_no_success_no_error_requires_manual_verification(self, _sleep):
+        """An inconclusive form outcome cannot be retried automatically."""
         page = _make_page("https://jobs.ashbyhq.com/acme/app/123")
         submit_btn = MagicMock()
 
@@ -1136,10 +1151,13 @@ class TestAshbyCoverageGaps:
             return None
 
         page.query_selector.side_effect = qs
+        page.locator.return_value.inner_text.return_value = "Application form"
         applier = AshbyApplier(page)
         job = _make_scored_job("https://jobs.ashbyhq.com/acme/app/123", "ashby")
         result = applier.apply(job, None, "", _make_profile())
-        assert result.success is True
+        assert result.success is False
+        assert result.manual_required is True
+        submit_btn.click.assert_called_once()
 
     @patch("bot.apply.base.time.sleep")
     def test_fill_form_skips_empty_value(self, _sleep):

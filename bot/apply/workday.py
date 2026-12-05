@@ -55,6 +55,7 @@ class WorkdayApplier(BaseApplier):
 
         # Process the multi-step application form
         max_steps = 12
+        confirmation_before_previous_action = None
         for step in range(max_steps):
             self._random_pause(1, 2)
 
@@ -66,7 +67,7 @@ class WorkdayApplier(BaseApplier):
 
             # Check for submission confirmation
             if self._is_submitted():
-                return ApplyResult(success=True)
+                return self._confirmed_outcome(confirmation_before_previous_action)
 
             # Check for errors on the page
             error_text = self._get_page_errors()
@@ -81,19 +82,21 @@ class WorkdayApplier(BaseApplier):
             self._fill_self_identification(profile)
 
             # Try to advance to next step
-            if not self._click_next_or_submit():
+            confirmation_before_click = self._confirmation_snapshot()
+            if self._click_next_or_submit():
+                confirmation_before_previous_action = confirmation_before_click
+            else:
                 # Maybe we're on the final review page — try submit
                 if self._click_submit():
                     self._random_pause(3, 5)
-                    if self._is_submitted():
-                        return ApplyResult(success=True)
+                    return self._confirmed_outcome(confirmation_before_click)
                 break
 
             self._random_pause(1, 3)
 
         # Final check
         if self._is_submitted():
-            return ApplyResult(success=True)
+            return self._confirmed_outcome(confirmation_before_previous_action)
 
         return ApplyResult(
             success=False,
@@ -354,6 +357,16 @@ class WorkdayApplier(BaseApplier):
                 btn.click()
                 return True
         return False
+
+    def _confirmation_visible(self) -> bool | None:
+        explicit = super()._confirmation_visible()
+        if explicit is not False:
+            return explicit
+        try:
+            marker = self.page.locator('[data-automation-id="thankYouMessage"]')
+            return marker.count() == 1 and marker.is_visible() is True
+        except Exception:
+            return None
 
     def _is_submitted(self) -> bool:
         """Check if the application was successfully submitted."""

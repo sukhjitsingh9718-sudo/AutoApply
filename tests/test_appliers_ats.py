@@ -73,6 +73,7 @@ class TestGreenhouseApplierSuccess:
     def test_successful_application(self, _sleep):
         """FR-057: Successful Greenhouse submit returns success=True."""
         page = _make_page()
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         submit_btn = MagicMock()
         submit_btn.is_visible.return_value = True
 
@@ -224,6 +225,7 @@ class TestLeverApplierSuccess:
         """FR-058: Successful Lever submit returns success=True."""
         page = _make_page()
         page.url = "https://jobs.lever.co/acme/abc-123/apply"
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         form = MagicMock()
         submit_btn = MagicMock()
 

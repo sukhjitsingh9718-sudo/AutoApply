@@ -70,20 +70,20 @@ class AshbyApplier(BaseApplier):
                 error_message="Submit button not found on Ashby form",
             )
 
+        confirmation_before_click = self._confirmation_snapshot()
         submit_btn.click()
         self._random_pause(2, 4)
 
         # Check for success
-        success_el = self._wait_and_query(
+        self._wait_and_query(
             'text="Your application has been submitted", '
             'text="Application submitted", '
-            'text="Thank you", '
-            'h1:has-text("Thank"), '
-            'h2:has-text("Thank")',
+            'text="Thank you for applying"',
             timeout=5000,
         )
-        if success_el:
-            return ApplyResult(success=True)
+        outcome = self._confirmed_outcome(confirmation_before_click)
+        if outcome.success:
+            return outcome
 
         # Check for errors
         error_el = self.page.query_selector(
@@ -96,8 +96,7 @@ class AshbyApplier(BaseApplier):
                 error_message=f"Ashby form error: {error_text}",
             )
 
-        # No clear success or error — assume success if no error visible
-        return ApplyResult(success=True)
+        return outcome
 
     def _fill_form_fields(self, profile) -> None:
         """Fill Ashby personal info fields."""

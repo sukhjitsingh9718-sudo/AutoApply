@@ -70,6 +70,13 @@ def _make_page(url="https://example.com"):
     return page
 
 
+def _confirmation_after_click(page, submit):
+    """Expose explicit completion text only after the mocked final action."""
+    page.locator.return_value.inner_text.side_effect = lambda **_: (
+        "Application submitted" if submit.click.called else "Application form"
+    )
+
+
 # ===================================================================
 # LinkedIn — uncovered branches
 # ===================================================================
@@ -159,6 +166,7 @@ class TestLinkedInUploadResumeException:
         page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
         job = _make_scored_job("https://www.linkedin.com/jobs/view/123/", "linkedin")
+        _confirmation_after_click(page, submit_btn)
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is True
 
@@ -235,6 +243,7 @@ class TestLinkedInUploadResumeException:
         page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
         job = _make_scored_job("https://www.linkedin.com/jobs/view/123/", "linkedin")
+        _confirmation_after_click(page, submit_btn)
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is True
 
@@ -334,6 +343,7 @@ class TestLinkedInUploadResumeException:
         page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
         job = _make_scored_job("https://www.linkedin.com/jobs/view/123/", "linkedin")
+        _confirmation_after_click(page, submit_btn)
         result = applier.apply(job, Path("/tmp/resume.pdf"), "", _make_profile())
         assert result.success is True
         fi.set_input_files.assert_called()
@@ -403,6 +413,7 @@ class TestLinkedInUploadResumeException:
         page.query_selector.side_effect = qs
         applier = LinkedInApplier(page)
         job = _make_scored_job("https://www.linkedin.com/jobs/view/123/", "linkedin")
+        _confirmation_after_click(page, submit_btn)
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is True
         assert next_btn.click.call_count >= 1
@@ -574,6 +585,7 @@ class TestIndeedRanOutOfSteps:
         page.query_selector.side_effect = qs
         applier = IndeedApplier(page)
         job = _make_scored_job("https://www.indeed.com/viewjob?jk=abc", "indeed")
+        _confirmation_after_click(page, submit_btn)
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is True
         submit_btn.click.assert_called_once()
@@ -606,6 +618,7 @@ class TestIndeedRanOutOfSteps:
         page.query_selector.side_effect = qs
         applier = IndeedApplier(page)
         job = _make_scored_job("https://www.indeed.com/viewjob?jk=abc", "indeed")
+        _confirmation_after_click(page, submit_btn)
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is True
         assert continue_btn.click.call_count >= 1
@@ -704,6 +717,7 @@ class TestIndeedRanOutOfSteps:
         page.query_selector.side_effect = qs
         applier = IndeedApplier(page)
         job = _make_scored_job("https://www.indeed.com/viewjob?jk=abc", "indeed")
+        _confirmation_after_click(page, submit_btn)
         result = applier.apply(job, Path("/tmp/resume.pdf"), "", _make_profile())
         assert result.success is True
         fi.set_input_files.assert_called()
@@ -791,6 +805,7 @@ class TestGreenhouseFormFieldsBranches:
     def test_apply_button_click(self, _sleep):
         """Greenhouse apply button found and clicked before form."""
         page = _make_page()
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         apply_btn = MagicMock()
         apply_btn.is_visible.return_value = True
         submit_btn = MagicMock()
@@ -809,6 +824,8 @@ class TestGreenhouseFormFieldsBranches:
         job = _make_scored_job("https://boards.greenhouse.io/acme/jobs/123", "greenhouse")
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is True
+        apply_btn.click.assert_called_once()
+        submit_btn.click.assert_called_once()
 
 
 # ===================================================================
@@ -1358,6 +1375,7 @@ class TestAshbyApplyBtnClick:
     @patch("bot.apply.base.time.sleep")
     def test_apply_button_clicked(self, _sleep):
         page = _make_page("https://jobs.ashbyhq.com/acme/app/123")
+        page.locator.return_value.inner_text.side_effect = ["Application form", "Application submitted"]
         apply_btn = MagicMock()
         apply_btn.is_visible.return_value = True
         submit_btn = MagicMock()
@@ -1382,6 +1400,7 @@ class TestAshbyApplyBtnClick:
         result = applier.apply(job, None, "", _make_profile())
         assert result.success is True
         apply_btn.click.assert_called_once()
+        submit_btn.click.assert_called_once()
 
 
 class TestAshbyResumeUploadException:

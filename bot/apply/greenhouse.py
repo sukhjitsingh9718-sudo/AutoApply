@@ -76,6 +76,7 @@ class GreenhouseApplier(BaseApplier):
                 error_message="Submit button not found on Greenhouse form",
             )
 
+        confirmation_before_click = self._confirmation_snapshot()
         submit_btn.click()
         self._random_pause(2, 4)
 
@@ -91,7 +92,7 @@ class GreenhouseApplier(BaseApplier):
                 error_message=f"Greenhouse form error: {error_text}",
             )
 
-        return ApplyResult(success=True)
+        return self._confirmed_outcome(confirmation_before_click)
 
     def _fill_form_fields(self, profile) -> None:
         """Fill Greenhouse standard personal info fields."""
