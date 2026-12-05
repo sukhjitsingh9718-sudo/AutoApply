@@ -2,10 +2,23 @@ import sqlite3
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import Mock
 
 import pytest
 
 from db.database import Database
+
+
+def test_failed_connection_setup_closes_handle(tmp_path, monkeypatch):
+    db = Database(tmp_path / "setup-error.db")
+    connection = Mock()
+    connection.execute.side_effect = sqlite3.OperationalError("synthetic pragma failure")
+    monkeypatch.setattr(sqlite3, "connect", lambda *args, **kwargs: connection)
+
+    with pytest.raises(sqlite3.OperationalError, match="synthetic pragma failure"):
+        db._connect()
+
+    connection.close.assert_called_once_with()
 
 
 def test_transaction_context_releases_connection(tmp_path):
