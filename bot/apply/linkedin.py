@@ -111,12 +111,14 @@ class LinkedInApplier(BaseApplier):
             self._fill_cover_letter(cover_letter_text)
 
             # Check for submit button (final step)
+            confirmation_before_click = self._confirmation_snapshot()
             if self._safe_click(
                 "button[aria-label*='Submit application'], "
                 "button[aria-label*='Submit']",
                 timeout=2000,
             ):
                 self._random_pause(2, 4)
+                outcome = self._confirmed_outcome(confirmation_before_click)
 
                 # Close confirmation modal if present
                 self._safe_click(
@@ -124,7 +126,7 @@ class LinkedInApplier(BaseApplier):
                     "[data-test-modal-close-btn]",
                     timeout=3000,
                 )
-                return ApplyResult(success=True)
+                return outcome
 
             # Click "Next" or "Review" to advance
             if self._safe_click(

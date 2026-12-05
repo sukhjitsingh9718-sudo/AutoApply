@@ -77,6 +77,7 @@ class IndeedApplier(BaseApplier):
                 ])
 
             # Check for final submit
+            confirmation_before_click = self._confirmation_snapshot()
             if self._safe_click(
                 "button[aria-label*='Submit'], "
                 "button.ia-continueButton[type='submit'], "
@@ -84,7 +85,7 @@ class IndeedApplier(BaseApplier):
                 timeout=2000,
             ):
                 self._random_pause(2, 4)
-                return ApplyResult(success=True)
+                return self._confirmed_outcome(confirmation_before_click)
 
             if self._safe_click(
                 "button.ia-continueButton, "
