@@ -1325,7 +1325,7 @@
 </div>
 
 <!-- API token injection + ES module entry point -->
-<script>window.__apiToken = "{{ api_token }}";</script>
+<script>window.__apiToken = {{ api_token | tojson }};</script>
 <script type="module" src="/static/js/app.js"></script>
 </body>
 </html>

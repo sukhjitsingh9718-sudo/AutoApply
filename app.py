@@ -244,8 +244,9 @@ def _add_security_headers(response):
     """Add security headers to all responses."""
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if response.mimetype == "text/html":
+        response.headers["Content-Security-Policy"] = "base-uri 'none'; frame-ancestors 'none'"
     # Prevent caching of API responses containing sensitive data
     if request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"

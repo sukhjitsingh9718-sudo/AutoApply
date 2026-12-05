@@ -736,8 +736,20 @@ class TestSecurityHeaders:
         resp = client.get("/api/health")
         assert resp.headers.get("X-Content-Type-Options") == "nosniff"
         assert resp.headers.get("X-Frame-Options") == "DENY"
-        assert resp.headers.get("X-XSS-Protection") == "1; mode=block"
+        assert "X-XSS-Protection" not in resp.headers
         assert resp.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+    def test_dashboard_has_document_policy_and_serializes_token(self, monkeypatch):
+        import app_state
+        from app import app
+
+        monkeypatch.setattr(app_state, "api_token", 'example"</script>&')
+        response = app.test_client().get("/")
+
+        assert response.status_code == 200
+        assert response.headers["Content-Security-Policy"] == "base-uri 'none'; frame-ancestors 'none'"
+        body = response.get_data(as_text=True)
+        assert r'window.__apiToken = "example\"\u003c/script\u003e\u0026";' in body
 
     def test_api_response_has_cache_control(self, tmp_path, monkeypatch):
         """AC-SEC1.2: API responses have no-store cache control."""
