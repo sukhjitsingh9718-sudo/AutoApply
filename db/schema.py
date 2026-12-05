@@ -51,6 +51,12 @@ CREATE TABLE IF NOT EXISTS resume_versions (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_rv_app_id ON resume_versions(application_id);
+
+CREATE TABLE IF NOT EXISTS resume_artifact_provenance (
+    version_id INTEGER PRIMARY KEY REFERENCES resume_versions(id),
+    markdown_sha256 TEXT NOT NULL
+        CHECK(length(markdown_sha256) = 64 AND markdown_sha256 NOT GLOB '*[^0-9a-f]*')
+);
 CREATE INDEX IF NOT EXISTS idx_rv_created_at ON resume_versions(created_at);
 
 CREATE TABLE IF NOT EXISTS uploaded_documents (

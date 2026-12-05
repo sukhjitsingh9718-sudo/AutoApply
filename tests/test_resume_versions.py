@@ -8,7 +8,11 @@ Tests: Database resume version CRUD, GET /api/resumes endpoints,
 
 from __future__ import annotations
 
+import hashlib
 import json
+import sqlite3
+import subprocess
+import sys
 from unittest.mock import patch
 
 import pytest
@@ -96,6 +100,75 @@ def _insert_version(db, app_id, **overrides):
 
 class TestResumeVersionStorage:
     """FR-110: Save and retrieve resume version records."""
+
+    def test_create_provenance_keeps_legacy_version_shape(self, db):
+        application = _insert_app(db)
+        with db._connect() as connection:
+            connection.execute("DROP TABLE resume_artifact_provenance")
+        legacy_id = _insert_version(db, application)
+        legacy_before = db.get_resume_version(legacy_id)
+
+        reopened = Database(db.db_path)
+        digest = hashlib.sha256(b"Synthetic generated Markdown").hexdigest()
+        version_id = _insert_version(reopened, application, resume_md_sha256=digest)
+        with reopened._connect() as connection:
+            rows = connection.execute("SELECT version_id, markdown_sha256 FROM resume_artifact_provenance").fetchall()
+
+        assert [tuple(row) for row in rows] == [(version_id, digest)]
+        assert reopened.get_resume_version(legacy_id) == legacy_before
+        assert "markdown_sha256" not in reopened.get_resume_version(version_id)
+
+    def test_invalid_provenance_rejects_resume_version(self, db):
+        application = _insert_app(db)
+        legacy_id = _insert_version(db, application)
+        with pytest.raises(sqlite3.IntegrityError):
+            _insert_version(db, application, resume_md_sha256="g" * 64)
+
+        versions, count = db.get_resume_versions()
+        assert count == 1
+        assert versions[0]["id"] == legacy_id
+
+    def test_interrupted_provenance_write_does_not_leave_resume_version(self, db):
+        application = _insert_app(db)
+        legacy_id = _insert_version(db, application)
+        with db._connect() as connection:
+            connection.execute("""
+                CREATE TRIGGER synthetic_stop BEFORE INSERT ON resume_artifact_provenance
+                BEGIN SELECT test_stop(); END
+            """)
+
+        result = subprocess.run(
+            [sys.executable, "-c", """
+import os
+import sys
+from pathlib import Path
+from db.database import Database
+
+db = Database(Path(sys.argv[1]))
+connect = db._connect
+def connect_for_probe():
+    connection = connect()
+    connection.create_function("test_stop", 0, lambda: os._exit(23))
+    return connection
+
+db._connect = connect_for_probe
+db.save_resume_version(
+    int(sys.argv[2]), "Synthetic role", "Synthetic company",
+    "synthetic.md", "synthetic.pdf", None, None, None,
+    resume_md_sha256="0" * 64,
+)
+""", str(db.db_path), str(application)],
+            capture_output=True, timeout=15, check=False,
+        )
+        assert result.returncode == 23, result.stderr.decode(errors="replace")
+        reopened = Database(db.db_path)
+        with reopened._connect() as connection:
+            assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        versions, count = reopened.get_resume_versions()
+        assert count == 1
+        assert versions[0]["id"] == legacy_id
+        with reopened._connect() as connection:
+            assert connection.execute("SELECT COUNT(*) FROM resume_artifact_provenance").fetchone()[0] == 0
 
     def test_save_resume_version(self, db):
         app_id = _insert_app(db)

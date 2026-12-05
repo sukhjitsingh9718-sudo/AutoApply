@@ -6,6 +6,7 @@ Implements: FR-042 (bot main loop), FR-050 (search-filter-generate-apply pipelin
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import time
@@ -470,7 +471,10 @@ def _generate_docs(
             cover_letter_text = config.bot.cover_letter_template or ""
     else:
         # Knowledge-base reuse is independent of the generated documents.
-        import_warning = _ingest_llm_output(resume_path, config, db)
+        import_warning = _ingest_llm_output(
+            resume_path, config, db,
+            expected_sha256=version_meta.get("resume_md_sha256") if version_meta else None,
+        )
         if import_warning and on_import_warning is not None:
             on_import_warning(import_warning)
 
@@ -529,7 +533,9 @@ def _try_kb_assembly(scored: ScoredJob, config, profile_dir: Path) -> dict | Non
         return None
 
 
-def _ingest_llm_output(resume_path, config, db) -> str | None:
+def _ingest_llm_output(
+    resume_path, config, db, *, expected_sha256: str | None = None,
+) -> str | None:
     """Ingest a generated resume and return a sanitized warning on failure."""
     if not config.resume_reuse.enabled:
         return None
@@ -546,16 +552,24 @@ def _ingest_llm_output(resume_path, config, db) -> str | None:
         kb = KnowledgeBase(db)
 
         # Try to read .md version (same name, .md extension)
-        if resume_path and resume_path.exists():
+        if resume_path and resume_path.is_file():
             md_path = resume_path.with_suffix(".md")
-            if md_path.exists():
-                resume_md = md_path.read_text(encoding="utf-8")
+            if expected_sha256 is not None or md_path.is_file():
+                if expected_sha256 is None:
+                    resume_md = md_path.read_text(encoding="utf-8")
+                else:
+                    markdown = md_path.read_bytes()
+                    if hashlib.sha256(markdown).hexdigest() != expected_sha256:
+                        raise ValueError("Generated resume Markdown changed")
+                    resume_md = markdown.decode("utf-8")
                 outcome = ingest_llm_resume_outcome(resume_md, kb)
                 if outcome.status is ResumeImportStatus.NO_ENTRIES:
                     warning = (
                         "AutoApply found no usable entries to add to your knowledge base. "
                         "The generated resume is still available."
                     )
+        elif expected_sha256 is not None:
+            warning = "AutoApply could not verify the generated resume for knowledge base import."
     except Exception:
         warning = (
             "AutoApply could not finish adding this resume to your knowledge base. "
@@ -728,6 +742,7 @@ def _save_application(db, scored, resume_path, cl_path, cover_letter_text, resul
                     job_title=scored.raw.title,
                     company=scored.raw.company,
                     resume_md_path=version_meta.get("resume_md_path", ""),
+                    resume_md_sha256=version_meta.get("resume_md_sha256"),
                     resume_pdf_path=version_meta.get("resume_pdf_path", ""),
                     match_score=scored.score,
                     llm_provider=version_meta.get("llm_provider"),

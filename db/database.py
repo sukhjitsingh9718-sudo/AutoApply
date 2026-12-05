@@ -251,6 +251,7 @@ class Database:
         llm_model: str | None,
         reuse_source: str | None = None,
         source_entry_ids: str | None = None,
+        resume_md_sha256: str | None = None,
     ) -> int:
         """Insert a resume version record. Returns the new id."""
         with self._connect() as conn:
@@ -270,6 +271,11 @@ class Database:
                     reuse_source, source_entry_ids,
                 ),
             )
+            if resume_md_sha256 is not None:
+                conn.execute(
+                    "INSERT INTO resume_artifact_provenance (version_id, markdown_sha256) VALUES (?, ?)",
+                    (cursor.lastrowid, resume_md_sha256),
+                )
             return cursor.lastrowid  # type: ignore[return-value]
 
     def get_resume_versions(

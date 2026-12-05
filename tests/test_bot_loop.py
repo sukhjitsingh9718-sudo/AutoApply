@@ -7,6 +7,7 @@ Requirement traceability:
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from dataclasses import dataclass
 from unittest.mock import MagicMock, patch
@@ -486,6 +487,42 @@ class TestRunBotMainLoop:
             platform=raw.platform,
             message=message,
         )
+
+    @pytest.mark.parametrize(
+        "artifact_change", ["unchanged", "different_markdown", "missing_markdown", "missing_pdf"],
+    )
+    def test_resume_import_checks_generated_version(self, tmp_path, artifact_change):
+        from bot import bot
+
+        original = b"Synthetic version from generation"
+        resume = tmp_path / "version.pdf"
+        if artifact_change != "missing_pdf":
+            resume.write_bytes(b"Synthetic PDF fixture")
+        if artifact_change != "missing_markdown":
+            contents = b"Synthetic overwritten Markdown" if artifact_change == "different_markdown" else original
+            resume.with_suffix(".md").write_bytes(contents)
+        config = _make_config(enabled_platforms=["linkedin"])
+        config.resume_reuse.enabled = True
+
+        with patch(
+            "core.resume_assembler.ingest_llm_resume_outcome",
+            return_value=ResumeImportOutcome(ResumeImportStatus.IMPORTED, 1),
+        ) as ingest:
+            warning = bot._ingest_llm_output(
+                resume, config, MagicMock(),
+                expected_sha256=hashlib.sha256(original).hexdigest(),
+            )
+
+        if artifact_change == "unchanged":
+            ingest.assert_called_once()
+            assert ingest.call_args.args[0] == original.decode("utf-8")
+            assert warning is None
+            return
+
+        ingest.assert_not_called()
+        assert warning is not None
+        assert "knowledge base" in warning
+        assert "Synthetic" not in warning
 
     @patch("bot.bot.time.sleep")
     @patch("bot.bot._save_job_description", return_value=None)
