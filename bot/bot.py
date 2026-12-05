@@ -534,9 +534,10 @@ def _ingest_llm_output(resume_path, config, db) -> str | None:
     if not config.resume_reuse.enabled:
         return None
 
+    warning = None
     try:
         from core.knowledge_base import KnowledgeBase
-        from core.resume_assembler import ingest_llm_resume
+        from core.resume_assembler import ResumeImportStatus, ingest_llm_resume_outcome
         from db.database import Database
 
         if db is None:
@@ -549,16 +550,20 @@ def _ingest_llm_output(resume_path, config, db) -> str | None:
             md_path = resume_path.with_suffix(".md")
             if md_path.exists():
                 resume_md = md_path.read_text(encoding="utf-8")
-                ingest_llm_resume(resume_md, kb)
+                outcome = ingest_llm_resume_outcome(resume_md, kb)
+                if outcome.status is ResumeImportStatus.NO_ENTRIES:
+                    warning = (
+                        "AutoApply found no usable entries to add to your knowledge base. "
+                        "The generated resume is still available."
+                    )
     except Exception:
         warning = (
             "AutoApply could not finish adding this resume to your knowledge base. "
             "The generated resume is still available."
         )
+    if warning:
         logger.warning(warning)
-        return warning
-
-    return None
+    return warning
 
 
 def _apply_to_job(scored, resume_path, cover_letter_text, config, page, db=None):

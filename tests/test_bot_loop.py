@@ -16,6 +16,7 @@ import pytest
 from bot.apply.base import ApplyResult
 from bot.state import BotState
 from core.filter import ScoredJob
+from core.resume_assembler import ResumeImportOutcome, ResumeImportStatus
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -423,9 +424,15 @@ class TestRunBotMainLoop:
         mock_searcher_cls.return_value = mock_searcher_instance
         return state, mock_searcher_cls
 
-    @pytest.mark.parametrize("reuse, import_failed", [(True, True), (True, False), (False, False)])
+    @pytest.mark.parametrize(("reuse", "status", "expected_warning"), [
+        (True, None, "could not finish"),
+        (True, ResumeImportStatus.NO_ENTRIES, "no usable entries"),
+        (True, ResumeImportStatus.DUPLICATES_ONLY, None),
+        (True, ResumeImportStatus.IMPORTED, None),
+        (False, ResumeImportStatus.DUPLICATES_ONLY, None),
+    ])
     def test_resume_import_feedback_preserves_documents(
-        self, tmp_path, monkeypatch, caplog, reuse, import_failed,
+        self, tmp_path, monkeypatch, caplog, reuse, status, expected_warning,
     ):
         from bot import bot
 
@@ -437,9 +444,11 @@ class TestRunBotMainLoop:
         resume.write_bytes(b"synthetic resume")
         resume.with_suffix(".md").write_text("Synthetic resume markdown", encoding="utf-8")
         generate = MagicMock(return_value=(resume, None, {}))
-        ingest = MagicMock(return_value=0)
-        if import_failed:
+        ingest = MagicMock()
+        if status is None:
             ingest.side_effect = RuntimeError("Synthetic private failure details")
+        else:
+            ingest.return_value = ResumeImportOutcome(status, int(status is ResumeImportStatus.IMPORTED))
         apply = MagicMock(return_value=ApplyResult(success=True))
         events, db = MagicMock(), MagicMock()
         caplog.set_level(logging.DEBUG)
@@ -452,7 +461,7 @@ class TestRunBotMainLoop:
         monkeypatch.setattr(bot, "_apply_to_job", apply)
         monkeypatch.setattr(bot, "_save_application", MagicMock())
         monkeypatch.setattr("core.ai_engine.generate_documents", generate)
-        monkeypatch.setattr("core.resume_assembler.ingest_llm_resume", ingest)
+        monkeypatch.setattr("core.resume_assembler.ingest_llm_resume_outcome", ingest)
 
         bot.run_bot(state, config, db, emit_func=events)
 
@@ -460,12 +469,13 @@ class TestRunBotMainLoop:
         assert resume.read_bytes() == b"synthetic resume"
         assert ingest.call_count == int(reuse)
         warnings = [event.args[1] for event in events.call_args_list if event.args[1]["type"] == "WARNING"]
-        if not import_failed:
+        if expected_warning is None:
             assert warnings == []
             return
 
         assert len(warnings) == 1
         message = warnings[0]["message"]
+        assert expected_warning in message
         assert "knowledge base" in message
         assert "generated resume is still available" in message
         assert "Synthetic private failure details" not in f"{message} {caplog.text}"

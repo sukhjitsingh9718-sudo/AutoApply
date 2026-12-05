@@ -14,10 +14,13 @@ import pytest
 from config.settings import ResumeReuseConfig
 from core.knowledge_base import KnowledgeBase
 from core.resume_assembler import (
+    ResumeImportOutcome,
+    ResumeImportStatus,
     _build_context,
     _select_entries,
     assemble_resume,
     ingest_llm_resume,
+    ingest_llm_resume_outcome,
     save_assembled_resume,
 )
 from db.database import Database
@@ -416,6 +419,20 @@ class TestIngestLlmResume:
             count = ingest_llm_resume("", kb)
         assert count == 0
         kb.ingest_entries.assert_not_called()
+
+    @pytest.mark.parametrize(("sections", "inserted", "expected"), [
+        ([], 0, ResumeImportStatus.NO_ENTRIES),
+        ([{"category": "skill", "text": "Synthetic skill"}], 0, ResumeImportStatus.DUPLICATES_ONLY),
+        ([{"category": "skill", "text": "Synthetic skill"}], 1, ResumeImportStatus.IMPORTED),
+    ])
+    def test_typed_outcome_distinguishes_empty_duplicate_and_imported(
+        self, sections, inserted, expected,
+    ):
+        kb = MagicMock()
+        kb.ingest_entries.return_value = inserted
+        with patch("core.resume_parser.parse_resume_md", return_value=[row.copy() for row in sections]):
+            assert ingest_llm_resume_outcome("Synthetic résumé", kb) == ResumeImportOutcome(expected, inserted)
+        assert kb.ingest_entries.call_count == int(bool(sections))
 
     def test_ingest_tags_entries_as_llm_generated(self):
         kb = MagicMock()
