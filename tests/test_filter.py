@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from unittest.mock import MagicMock
 
+import pytest
+
 from core.filter import ScoredJob, _extract_salary_number, detect_ats, score_job
 
 # ---------------------------------------------------------------------------
@@ -62,6 +64,25 @@ def _make_config(
 
 class TestDetectATS:
     """ATS fingerprint detection from URLs."""
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://example.invalid/jobs/greenhouse.io",
+            "https://example.invalid/?next=https://boards.greenhouse.io/jobs/1",
+            "https://boards.greenhouse.io.example.invalid/jobs/1",
+            "https://mock-greenhouse.io/jobs/1",
+            "https://boards.greenhouse.io@example.invalid/jobs/1",
+            "https://user@boards.greenhouse.io/jobs/1",
+            "ftp://boards.greenhouse.io/jobs/1",
+            "https://[boards.greenhouse.io/jobs/1",
+        ],
+    )
+    def test_non_ats_or_invalid_origins(self, url):
+        assert detect_ats(url) is None
+
+    def test_legacy_http_provider_urls_still_classify(self):
+        assert detect_ats("http://jobs.lever.co/company/job") == "lever"
 
     def test_greenhouse(self):
         assert detect_ats("https://boards.greenhouse.io/company/jobs/123") == "greenhouse"

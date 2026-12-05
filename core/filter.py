@@ -12,6 +12,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 if TYPE_CHECKING:
     from bot.search.base import RawJob
@@ -45,7 +46,7 @@ ATS_FINGERPRINTS = {
 
 
 def detect_ats(url: str) -> str | None:
-    """Detect ATS platform from a job URL.
+    """Detect ATS platform from a job URL's hostname.
 
     Args:
         url: The apply URL to check.
@@ -53,9 +54,18 @@ def detect_ats(url: str) -> str | None:
     Returns:
         ATS name string or None if unrecognized.
     """
-    url_lower = url.lower()
-    for domain, ats in ATS_FINGERPRINTS.items():
-        if domain in url_lower:
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+
+    if parsed.scheme not in ("http", "https") or parsed.username is not None or parsed.password is not None:
+        return None
+
+    host = parsed.hostname or ""
+    for fingerprint, ats in ATS_FINGERPRINTS.items():
+        domain = fingerprint.split("/", 1)[0]
+        if host == domain or host.endswith("." + domain):
             return ats
     return None
 
