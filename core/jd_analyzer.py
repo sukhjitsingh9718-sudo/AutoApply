@@ -9,8 +9,11 @@ from __future__ import annotations
 import logging
 import re
 from collections import Counter
+from functools import lru_cache
 
 logger = logging.getLogger(__name__)
+
+_MAX_CACHED_DESCRIPTION_LENGTH = 4_096
 
 # ---------------------------------------------------------------------------
 # Synonym normalization — maps common aliases to canonical tech terms
@@ -148,6 +151,20 @@ def analyze_jd(text: str) -> dict:
             "keyword_counts": dict[str, int],# frequency counts
         }
     """
+    # Sections preserve original text, so only exact matches can share analysis.
+    # Keep large input and profile-aware scoring out of this in-memory cache.
+    if type(text) is str and 0 < len(text) <= _MAX_CACHED_DESCRIPTION_LENGTH:
+        # The analysis contains only lists and dictionaries of immutable values.
+        return {key: value.copy() for key, value in _cached_analysis(text).items()}
+    return _analyze_jd(text)
+
+
+@lru_cache(maxsize=64)
+def _cached_analysis(text: str) -> dict:
+    return _analyze_jd(text)
+
+
+def _analyze_jd(text: str) -> dict:
     if not text or not text.strip():
         return {
             "keywords": [],

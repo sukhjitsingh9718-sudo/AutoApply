@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
+from core import jd_analyzer
 from core.jd_analyzer import analyze_jd, normalize_term
 from core.resume_scorer import (
     _cosine_similarity,
@@ -19,6 +20,43 @@ from core.resume_scorer import (
     score_kb_entries,
 )
 from db.database import Database
+
+
+def test_description_cache_uses_exact_text_and_returns_independent_results():
+    cache = jd_analyzer._cached_analysis
+    cache.cache_clear()
+    text = "Requirements\nPython and français"
+    returned = analyze_jd(text)
+    expected = analyze_jd(text)
+
+    returned["keywords"].append("synthetic change")
+    returned["sections"]["requirements"] = "changed"
+    returned["keyword_counts"]["python"] = 0
+
+    assert analyze_jd(text) == expected
+    revised = analyze_jd(text.replace("Python", "PYTHON"))
+    assert revised["sections"]["requirements"] == "PYTHON and français"
+    assert cache.cache_info().hits == 2
+    assert cache.cache_info().misses == 2
+
+
+def test_description_cache_evicts_old_entries_and_skips_large_inputs():
+    cache = jd_analyzer._cached_analysis
+    cache.cache_clear()
+    first = "Required skills: Python"
+    analyze_jd(first)
+    limit = cache.cache_info().maxsize
+    for index in range(limit):
+        analyze_jd(f"Skills for role {index}: SQL")
+    filled = cache.cache_info()
+
+    assert filled.currsize == limit
+    analyze_jd(first)
+    assert cache.cache_info().misses == filled.misses + 1
+    before_large = cache.cache_info()
+    large = "Python " * jd_analyzer._MAX_CACHED_DESCRIPTION_LENGTH
+    assert "python" in analyze_jd(large)["keywords"]
+    assert cache.cache_info() == before_large
 
 # ---------------------------------------------------------------------------
 # Fixtures
