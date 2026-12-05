@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
@@ -94,6 +94,7 @@ class BotScheduler:
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._auto_started = False  # Track if WE started the bot
+        self._last_auto_window: tuple[date, str, str] | None = None
 
     def start(self) -> None:
         """Start the scheduler background thread."""
@@ -145,11 +146,23 @@ class BotScheduler:
                 self._auto_started = False
             return
 
-        within = is_within_schedule(schedule)
+        now = datetime.now()
+        within = is_within_schedule(schedule, now)
 
         if within and not self._is_bot_running():
+            start_hour, start_minute = map(int, schedule.start_time.split(":"))
+            window_date = now.date()
+            if (now.hour, now.minute) < (start_hour, start_minute):
+                window_date -= timedelta(days=1)
+            window = (window_date, schedule.start_time, schedule.end_time)
+            # The repeated hour can re-enter a window this scheduler already started.
+            if now.fold == 1 and window == self._last_auto_window:
+                return
             logger.info("Schedule window active — starting bot")
-            self._start_bot()
+            result = self._start_bot()
+            if result == "already_running" or result == "no_config":
+                return
+            self._last_auto_window = window
             self._auto_started = True
         elif not within and self._auto_started and self._is_bot_running():
             logger.info("Schedule window ended — stopping bot")

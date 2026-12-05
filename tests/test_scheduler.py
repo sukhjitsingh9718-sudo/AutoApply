@@ -9,7 +9,7 @@ Requirement traceability:
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -164,6 +164,62 @@ class TestIsWithinSchedule:
 
 class TestBotSchedulerStartStop:
     """FR-061/062: Scheduler auto-starts and stops bot."""
+
+    @pytest.mark.parametrize(
+        "schedule, first_start",
+        [
+            (
+                ScheduleConfig(enabled=True, days_of_week=["sun"], start_time="01:15", end_time="01:45"),
+                datetime(2026, 11, 1, 1, 15),
+            ),
+            (
+                ScheduleConfig(enabled=True, days_of_week=["sat"], start_time="22:00", end_time="01:45"),
+                datetime(2026, 10, 31, 22, 0),
+            ),
+        ],
+    )
+    def test_fall_back_does_not_restart_completed_window(self, schedule, first_start):
+        running = False
+
+        def start_bot():
+            nonlocal running
+            running = True
+            return "started"
+
+        def stop_bot():
+            nonlocal running
+            running = False
+
+        start = MagicMock(side_effect=start_bot)
+        stop = MagicMock(side_effect=stop_bot)
+        scheduler = BotScheduler(lambda: schedule, start, stop, lambda: running)
+
+        with patch("core.scheduler.datetime") as clock:
+            clock.now.side_effect = [
+                first_start,
+                datetime(2026, 11, 1, 1, 45),
+                datetime(2026, 11, 1, 1, 15, fold=1),
+                datetime(2026, 11, 1, 1, 46, fold=1),
+                first_start + timedelta(days=7),
+            ]
+            for _ in range(4):
+                scheduler._tick()
+            start.assert_called_once()
+            stop.assert_called_once()
+            scheduler._tick()
+            assert start.call_count == 2
+
+    def test_second_fold_can_start_when_first_start_failed(self):
+        schedule = ScheduleConfig(enabled=True, days_of_week=["sun"], start_time="01:15", end_time="01:45")
+        start = MagicMock(side_effect=["no_config", "started"])
+        scheduler = BotScheduler(lambda: schedule, start, MagicMock(), lambda: False)
+        with patch("core.scheduler.datetime") as clock:
+            clock.now.side_effect = [datetime(2026, 11, 1, 1, 15), datetime(2026, 11, 1, 1, 15, fold=1)]
+            scheduler._tick()
+            assert scheduler.auto_started is False
+            scheduler._tick()
+        assert start.call_count == 2
+        assert scheduler.auto_started is True
 
     def test_overnight_run_stays_open_until_next_day_end(self):
         schedule = ScheduleConfig(
