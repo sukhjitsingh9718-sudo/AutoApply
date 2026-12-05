@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 
-from flask import Flask, jsonify, request
+from flask import Flask, g, jsonify, request
 from flask_socketio import SocketIO
 
 import app_state
@@ -240,14 +240,30 @@ def graceful_shutdown() -> None:
 # Security headers (NFR-SEC1)
 # ---------------------------------------------------------------------------
 
+def _dashboard_template_context():
+    nonce = g.get("dashboard_script_nonce")
+    if nonce is None:
+        nonce = g.dashboard_script_nonce = _secrets_mod.token_urlsafe(16)
+    return {"dashboard_script_nonce": nonce}
+
+
 def _add_security_headers(response):
     """Add security headers to all responses."""
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if response.mimetype == "text/html":
+        policy = "base-uri 'none'; frame-ancestors 'none'"
+        nonce = g.get("dashboard_script_nonce")
+        if nonce is not None:
+            policy += (
+                f"; script-src-elem 'self' 'nonce-{nonce}' "
+                "https://cdnjs.cloudflare.com/ajax/libs/socket.io/ "
+                "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/"
+            )
+        response.headers["Content-Security-Policy"] = policy
     # Prevent caching of API responses containing sensitive data
-    if request.path.startswith("/api/"):
+    if request.path.startswith("/api/") or response.mimetype == "text/html":
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
     return response
@@ -307,6 +323,7 @@ def create_app() -> tuple[Flask, SocketIO]:
     # Register auth middleware, rate limiter, security headers, and error handlers
     flask_app.before_request(_check_auth)
     flask_app.before_request(_check_rate_limit)
+    flask_app.context_processor(_dashboard_template_context)
     flask_app.after_request(_add_security_headers)
     flask_app.register_error_handler(Exception, handle_exception)
     flask_app.register_error_handler(400, handle_400)
